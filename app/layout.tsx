@@ -1,21 +1,21 @@
 import type React from "react";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider } from "@/components/theme-provider";
-import { Toaster } from "@/components/ui/toaster";
-import ResponsiveHeader from "@/components/responsive-header";
+import { ThreeDProvider } from "@/components/three-d-provider";
+import { SceneHost } from "@/components/scene-host";
+import { mono } from "@/components/steel";
 import ClientDiagnosticWrapper from "@/components/client-diagnostic-wrapper";
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap", // Ensure text remains visible during font loading
-});
 
 export const metadata: Metadata = {
   title: "Ryan Riley Puzon | Software Engineer",
   description: "Software Engineer specializing in Full Stack Development",
+  icons: "/ryfav.PNG",
 };
+
+// Keep the basic page from flashing up before the 3D site replaces it. Gives up after 2.5s.
+const DECIDING_CSS =
+  "html,html body{background:#0a0c0d}html.deciding body{visibility:hidden}html.deciding .still{display:none}";
+const DECIDING = `(function(){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var c=document.documentElement.classList;c.add("deciding");setTimeout(function(){c.remove("deciding")},2500)}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -23,52 +23,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    // The script below adds a class to <html> before React starts.
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
-        {/* Preload critical resources */}
-        <link
-          rel="preload"
-          href="/placeholder.svg?height=400&width=400"
-          as="image"
-        />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin=""
-        />
-        <link rel="icon" href="/ryfav.png" />
-
-        {/* Add preload hints for critical JavaScript */}
-        <link
-          rel="preload"
-          href="/_next/static/chunks/framework.js"
-          as="script"
-        />
-
-        {/* Add meta tags for better performance */}
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1.0, maximum-scale=5.0"
-        />
-        <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+        <style>{DECIDING_CSS}</style>
+        <script dangerouslySetInnerHTML={{ __html: DECIDING }} />
       </head>
-      <body className={`${inter.className} theme-transition`}>
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="dark"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <ResponsiveHeader />
-          {children}
-          <Toaster />
-          <ClientDiagnosticWrapper />
-        </ThemeProvider>
+      {/* Browser extensions such as Grammarly add attributes to <body>. */}
+      <body className={mono.className} suppressHydrationWarning>
+        <ThreeDProvider>
+          <SceneHost>{children}</SceneHost>
+        </ThreeDProvider>
+        {process.env.NODE_ENV === "development" && <ClientDiagnosticWrapper />}
       </body>
     </html>
   );
 }
-
-import "./globals.css";
-

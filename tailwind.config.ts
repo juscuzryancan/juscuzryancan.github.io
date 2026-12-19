@@ -53,39 +53,14 @@ const config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
-        // Custom color palette
-        "happy-hearts": "#d6665d",
-        "bite-tongue": "#dd796b",
-        "copper-coin": "#dd845b",
-        "golden-nugget": "#db8b40",
-        "packing-paper": "#b99b61",
-        succulent: "#8fa781",
-        estragon: "#a7ad77",
-        motherland: "#beb26c",
-        luxurious: "#d4b35f",
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
-      keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
-      },
-      animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-      },
     },
   },
-  plugins: [require("tailwindcss-animate")],
 } satisfies Config
 
 export default config
