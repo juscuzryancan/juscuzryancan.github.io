@@ -30,6 +30,7 @@ import {
   Vector3,
 } from "three"
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js"
+import { Finish } from "@/components/journey-finish"
 import { experiences } from "@/lib/content"
 import { ALARM_SECONDS, locate, type Pick, type Picks, screenHeight } from "@/lib/journey"
 
@@ -53,6 +54,8 @@ type World = {
   change: number
   /** 0 while a chapter holds, up to 1 in the middle of a change. */
   surge: number
+  /** How much color and blur a change has built up. Later than surge: the text has to be gone first. */
+  heat: number
   /** 1 on the 404 page, easing to 0 as the visitor leaves it. */
   alarm: number
   /** Seconds of motion so far. Stands still while the visitor has motion paused. */
@@ -66,7 +69,7 @@ type World = {
 }
 
 function useWorld(picks: Picks, alert: boolean, paused: boolean) {
-  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, time: 0, paused, sub: 0, change: 0, surge: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
+  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, time: 0, paused, sub: 0, change: 0, surge: 0, heat: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
   useEffect(() => void (world.current.picks = picks), [picks])
   useEffect(() => void (world.current.paused = paused), [paused])
   useEffect(() => {
@@ -204,6 +207,13 @@ function makeSteel() {
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += uGlow * (vPlate.x * vPlate.y * 3.2 + max(vPlate.y - 1.0, 0.0) * 0.4);`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `// A plate right beside a light would otherwise glow the whole picture white.
+        float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+        outgoingLight *= min(1.0, 2.6 / max(peak, 0.001));
+        #include <opaque_fragment>`,
       )
   }
   return { steel, glow }
@@ -520,7 +530,8 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
   useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 1 / 30)
     const t = world.current.time
-    glow.value.setRGB(1, lerp(0.5, 0.06, world.current.alarm), lerp(0.1, 0.03, world.current.alarm))
+    const { heat } = world.current
+    glow.value.setRGB(1, 0.5, 0.1).lerp(HUES[world.current.chapter][0], heat).lerp(ALARM_GLOW, world.current.alarm)
     steel.color.lerpColors(WHITE, RED, world.current.alarm * 0.85)
     const { cells, n, plates, from, to, unit } = sim
     const w = world.current
@@ -573,7 +584,7 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
       p.rot.slerp(turn, soft)
       p.width += (from.width - p.width) * soft
       p.height += (from.height - p.height) * soft
-      p.glow += (Math.max(from.glow, touch * 0.5, burst > 0.9 && i % 11 === 0 ? 0.9 : 0) - p.glow) * ease(3)
+      p.glow += (Math.max(from.glow, touch * 0.5, burst > 0.9 && i % 11 === 0 ? 0.9 : 0, i % 4 === 0 ? burst * heat * 1.7 : 0) - p.glow) * ease(3)
 
       matrix.compose(p.pos, p.rot, size.set(p.width, p.height, p.width))
       matrix.toArray(mesh.current!.instanceMatrix.array, i * 16)
@@ -608,10 +619,22 @@ const SHOTS: ((o: Shot, sub: number, side: number) => void)[] = [
 ]
 const LIGHTS = [[-14, 22, -8], [4, 8, 30], [-18, 14, 10], [-22, 16, 14], [-26, 12, 9], [0, 12, -40], [-14, 22, 8]]
 
+/** The colors each change passes through: a hot one and a cold one. Sections themselves stay steel. */
+const HUES = [
+  ["#ff9a2e", "#1f7bff"],
+  ["#ff5a1f", "#12c2b8"],
+  ["#ffb13d", "#2a5cff"],
+  ["#ff4a2a", "#16b8c9"],
+  ["#ffa040", "#3d6bff"],
+  ["#ffa040", "#3d6bff"],
+].map((pair) => pair.map((c) => new Color(c)))
+const ALARM_GLOW = new Color().setRGB(1, 0.06, 0.03)
+
 const a = shot()
 const b = shot()
 const look = new Vector3()
 const CALM = new Color(BACKGROUND)
+const haze = new Color()
 const ALARMED = new Color("#0a0203")
 const DAY = new Color("#e9eff2")
 const EMBER = new Color("#ff6a55")
@@ -619,6 +642,8 @@ const EMBER = new Color("#ff6a55")
 function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; alert: boolean }) {
   const light = useRef<DirectionalLight>(null)
   const lamp = useRef<PointLight>(null)
+  const hot = useRef<PointLight>(null)
+  const cold = useRef<PointLight>(null)
   const now = useRef<Shot | null>(null)
   const sway = useRef({ x: 0, y: 0, roll: 0 })
 
@@ -630,6 +655,7 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     const aspect = view.width / view.height
     const side = smoothstep(aspect, 0.8, 1.3)
     w.surge = Math.sin(w.change * Math.PI)
+    w.heat = smoothstep(w.surge, 0.4, 1)
     const settle = 1 - Math.exp(-4 * dt)
     // Go round whichever way is shorter.
     w.job += (MathUtils.euclideanModulo(w.picks.job - w.job + JOBS / 2, JOBS) - JOBS / 2) * settle
@@ -659,10 +685,21 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
       // Pull back while it rebuilds itself.
       a.pos.z += Math.sin(red * Math.PI) * 14
     }
-    ;(scene.background as Color).lerpColors(CALM, ALARMED, red)
+    const [warm, cool] = HUES[w.chapter]
+    ;(scene.background as Color).copy(CALM).lerp(haze.copy(cool).multiplyScalar(0.012), w.heat).lerp(ALARMED, red)
+    // One to each side of the debris, trading places as it goes by.
+    const swing = w.change * Math.PI
+    hot.current!.color.copy(warm)
+    cold.current!.color.copy(cool)
+    hot.current!.intensity = w.heat * 4200
+    cold.current!.intensity = w.heat * 7000
+    hot.current!.position.set(Math.cos(swing) * 24, 10, 12)
+    cold.current!.position.set(-Math.cos(swing) * 24, -8, 4)
     ;(scene.fog as Fog).color.copy(scene.background as Color)
     light.current!.color.lerpColors(DAY, EMBER, red)
-    light.current!.intensity = lerp(4.5, 2, red)
+    // The studio lights go down, so the plates are dark shapes edged in color.
+    light.current!.intensity = lerp(lerp(4.5, 0.5, w.heat), 2, red)
+    scene.environmentIntensity = 1 - w.heat * 0.8
     lamp.current!.color.lerpColors(DAY, RED, red)
     now.current ??= { pos: a.pos.clone().add(look.set(0, 8, 26)), look: a.look.clone() }
     const k = 1 - Math.exp(-3.2 * dt)
@@ -708,6 +745,8 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
   return (
     <>
       <pointLight ref={lamp} intensity={0} />
+      <pointLight ref={hot} intensity={0} />
+      <pointLight ref={cold} intensity={0} />
       <directionalLight ref={light} intensity={4.5} castShadow={!lite} shadow-mapSize={[2048, 2048]} shadow-bias={-0.002}>
         <orthographicCamera attach="shadow-camera" args={[-42, 42, 42, -42, 1, 130]} />
       </directionalLight>
@@ -752,8 +791,8 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
     const dt = world.current.paused ? 0 : Math.min(delta, 1 / 30)
     const t = world.current.time
     const { pos, vel, next, cells } = sim
-    const { surge, pointer, alarm } = world.current
-    paint.current!.color.lerpColors(WHITE, RED, alarm)
+    const { chapter, surge, heat, pointer, alarm } = world.current
+    paint.current!.color.copy(WHITE).lerp(tint.copy(HUES[chapter][1]).multiplyScalar(2.5), heat).lerp(RED, alarm)
     const cruise = CRUISE * (1 + Math.max(alarm * 1.6, surge * 3.5))
     camera.getWorldDirection(center).multiplyScalar(36).add(camera.position)
     const mid = [center.x, center.y, center.z]
@@ -862,7 +901,7 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
 // ---------- Scene ----------
 
 function SlowCheck({ onSlow }: { onSlow: () => void }) {
-  const s = useRef({ frames: -60, time: 0 }) // ignore the first second
+  const s = useRef({ frames: -120, time: 0 }) // ignore the start, while everything loads
   useFrame((_, delta) => {
     const c = s.current
     if (delta > 0.5) return void (c.frames = c.time = 0)
@@ -879,7 +918,9 @@ const NOTHING: Picks = { skill: null, job: 0, project: 0 }
 
 export default function JourneyScene({ lite, picks = NOTHING, alert = false, paused = false }: { lite: boolean; picks?: Picks; alert?: boolean; paused?: boolean }) {
   const world = useWorld(picks, alert, paused)
-  const [count, setCount] = useState(lite ? 600 : 2400)
+  /** Times this device has been caught falling behind. */
+  const [slow, setSlow] = useState(0)
+  const count = Math.round((lite ? 600 : 2400) * 0.6 ** Math.max(0, slow - 1))
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [dead, setDead] = useState(false)
 
@@ -907,7 +948,7 @@ export default function JourneyScene({ lite, picks = NOTHING, alert = false, pau
     <Canvas
       onCreated={({ gl }) => setCanvas(gl.domElement)}
       shadows={!lite}
-      dpr={lite ? 1 : [1, 1.75]}
+      dpr={lite || slow > 0 ? 1 : [1, 1.5]}
       camera={{ position: [0, 20, 80], fov: 42, near: 0.5, far: 220 }}
       gl={{ antialias: !lite, stencil: false, powerPreference: lite ? "low-power" : "high-performance" }}
       style={{ pointerEvents: "none" }}
@@ -927,8 +968,9 @@ export default function JourneyScene({ lite, picks = NOTHING, alert = false, pau
       <Director world={world} lite={lite} alert={alert} />
       <Plates rings={lite ? 11 : 18} world={world} />
       <Flock count={count} world={world} />
-      {/* Thin the flock out on devices that can't keep up. */}
-      {count > 200 && <SlowCheck onSlow={() => setCount((c) => Math.round(c * 0.6))} />}
+      {/* On devices that can't keep up: fewer pixels, then a thinner flock, then no camera effects. */}
+      {slow < 3 && <Finish lite={lite} look={world} />}
+      {count > 200 && <SlowCheck onSlow={() => setSlow((n) => n + 1)} />}
     </Canvas>
   )
 }

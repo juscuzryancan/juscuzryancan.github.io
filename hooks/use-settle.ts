@@ -1,13 +1,14 @@
 "use client"
 
 import { useEffect } from "react"
+import Lenis from "lenis"
 import { CHAPTERS, locate, screenHeight, STARTS } from "@/lib/journey"
 
 const IDLE_MS = 110
 /** How far into a transition counts as meaning to go through with it; less than this slides back. */
 const COMMIT = 0.1
 
-/** Never rest between chapters: once scrolling stops in a transition, glide on the way it was heading. */
+/** Gives mouse wheels weight, and never rests between chapters: once scrolling stops in a transition, glide on the way it was heading. */
 export function useSettle() {
   useEffect(() => {
     let idle = 0
@@ -16,6 +17,8 @@ export function useSettle() {
     let last = window.scrollY
     let down = true
     let height = screenHeight()
+    let wheeled = 0
+    const lenis = new Lenis({ autoRaf: true, lerp: 0.12 })
 
     const stop = () => {
       cancelAnimationFrame(frame)
@@ -23,6 +26,8 @@ export function useSettle() {
     }
 
     const glide = (to: number) => {
+      // Take over from whatever is left of the wheel's own momentum.
+      lenis.scrollTo(window.scrollY, { immediate: true })
       const from = window.scrollY
       const screens = Math.abs(to - from) / screenHeight()
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -51,6 +56,10 @@ export function useSettle() {
       idle = window.setTimeout(settle, IDLE_MS)
     }
 
+    // Don't wait for the last slow pixels of a wheel's momentum before gliding on.
+    const slowing = () => {
+      if (lenis.isScrolling === "smooth" && Math.abs(lenis.velocity) < 4 && performance.now() - wheeled > IDLE_MS) settle()
+    }
     const scroll = () => {
       if (!frame && window.scrollY !== last) down = window.scrollY > last
       last = window.scrollY
@@ -69,6 +78,10 @@ export function useSettle() {
       stop()
       wait()
     }
+    const wheel = () => {
+      wheeled = performance.now()
+      interrupt()
+    }
     const touchStart = () => {
       touching = true
       stop()
@@ -81,7 +94,8 @@ export function useSettle() {
     const passive = { passive: true }
     window.addEventListener("scroll", scroll, passive)
     window.addEventListener("resize", resize)
-    window.addEventListener("wheel", interrupt, passive)
+    window.addEventListener("wheel", wheel, passive)
+    lenis.on("scroll", slowing)
     window.addEventListener("keydown", interrupt)
     window.addEventListener("pointerdown", interrupt, passive)
     window.addEventListener("touchstart", touchStart, passive)
@@ -92,7 +106,8 @@ export function useSettle() {
       clearTimeout(idle)
       window.removeEventListener("scroll", scroll)
       window.removeEventListener("resize", resize)
-      window.removeEventListener("wheel", interrupt)
+      window.removeEventListener("wheel", wheel)
+      lenis.destroy()
       window.removeEventListener("keydown", interrupt)
       window.removeEventListener("pointerdown", interrupt)
       window.removeEventListener("touchstart", touchStart)

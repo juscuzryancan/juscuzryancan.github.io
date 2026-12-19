@@ -4,11 +4,31 @@
 
 import { useEffect, useRef, useState } from "react"
 import { PauseButton, useScene } from "@/components/scene-host"
-import { DIM, LINK, Title } from "@/components/steel"
+import { DIM, LINK, Title as Heading } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
 import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
 import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TRANSITION } from "@/lib/journey"
 import { cn } from "@/lib/utils"
+
+/** A heading whose letters rise into place one after another as its section arrives (--shown, 0 to 1). */
+function Title({ children }: { children: string }) {
+  return (
+    <Heading>
+      <span className="sr-only">{children}</span>
+      <span aria-hidden className="-mb-[0.25em] block overflow-hidden pb-[0.25em]">
+        {[...children].map((letter, i) => (
+          <span
+            key={i}
+            className="inline-block"
+            style={{ transform: `translateY(calc((1 - clamp(0, var(--shown, 1) * 2 - ${i / children.length}, 1)) * 125%))` }}
+          >
+            {letter}
+          </span>
+        ))}
+      </span>
+    </Heading>
+  )
+}
 
 /** A list item; one is open at a time. */
 function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
@@ -126,6 +146,7 @@ export default function JourneyPage() {
   useScene(false, picks)
   const pick = (change: Partial<Picks>) => setPicks((p) => ({ ...p, ...change }))
   const panels = useRef<(HTMLDivElement | null)[]>([])
+  const backing = useRef<HTMLDivElement>(null)
 
   // Links such as /#projects.
   useEffect(() => {
@@ -139,17 +160,22 @@ export default function JourneyPage() {
       const screens = window.scrollY / screenHeight()
       const here = locate(screens)
       setChapter(here.change > 0.5 ? here.chapter + 1 : here.chapter)
+      let most = 0
       panels.current.forEach((el, i) => {
         if (!el) return
         const before = STARTS[i] - screens
         const after = screens - STARTS[i] - CHAPTERS[i].hold
         const away = i === CHAPTERS.length - 1 ? before : Math.max(before, after)
         const shown = Math.min(1, Math.max(0, 1 - away / 0.22))
-        el.style.opacity = String(shown)
+        el.style.opacity = String(Math.min(1, shown * 1.6))
+        el.style.setProperty("--shown", String(shown))
+        most = Math.max(most, shown)
         // Hidden by opacity alone, so screen readers can still read the whole page in order.
         el.style.pointerEvents = shown < 0.5 ? "none" : "auto"
         el.style.transform = `translate3d(0, ${(before > after ? 1 : -1) * (1 - shown) * 40}px, 0)`
       })
+      // Ahead of the text on the way in, and behind it on the way out.
+      backing.current!.style.opacity = String(Math.min(1, most * 2.5))
     }
     update()
     window.addEventListener("scroll", update, { passive: true })
@@ -191,7 +217,7 @@ export default function JourneyPage() {
       <style>{"html{scroll-behavior:auto}@keyframes appear{from{opacity:0}}.appear{animation:appear 1.2s ease-out}"}</style>
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-lvh">
         {/* Backing for the text, on the left or along the bottom on phones. */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-50% md:bg-gradient-to-r md:from-[#0a0c0d]/90 md:via-[#0a0c0d]/40 md:to-60%" />
+        <div ref={backing} className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-50% md:bg-gradient-to-r md:from-[#0a0c0d]/90 md:via-[#0a0c0d]/40 md:to-60%" />
       </div>
 
       <nav aria-label="Sections" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} className="fixed inset-x-0 top-0 z-20 text-sm">

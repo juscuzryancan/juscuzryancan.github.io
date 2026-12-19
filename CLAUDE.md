@@ -21,8 +21,9 @@ About 1,000 hexagonal steel plates form a different structure for each section, 
 - `lib/journey.ts` - The sections ("chapters"): their order, how many screens each holds for, and `locate()`, which turns scroll position into a chapter and progress.
 - `components/journey-page.tsx` - Text and navigation of the 3D site.
 - `components/journey-scene.tsx` - The 3D scene: structures (`STRUCTURES`), camera (`SHOTS`), lights (`LIGHTS`), the steel shader and the flock. Those three lists have one entry per chapter, in order, plus a last one for the 404 alarm.
+- `components/journey-finish.tsx` - The camera effects over the scene: glow, lens distortion and blur. They and the color (`HUES`) build up between sections and settle before text appears.
 - `components/scene-host.tsx` - Keeps one scene alive across pages, so moving between them animates instead of cutting. Pages choose what it shows with `useScene`.
-- `hooks/use-settle.ts` - Glides to a section when scrolling stops between two.
+- `hooks/use-settle.ts` - Smooths mouse wheels (Lenis), and glides to a section when scrolling stops between two.
 - `components/alert-page.tsx` - The 404 page, a red alert version of the same scene.
 - `components/basic-page.tsx` - The same content as plain HTML, without 3D.
 - `components/three-d-provider.tsx` and `hooks/use-device-tier.ts` - Decide who gets 3D, and at what quality.
@@ -31,7 +32,7 @@ About 1,000 hexagonal steel plates form a different structure for each section, 
 ## Things to keep true
 
 - **The basic page must always work.** It is what visitors get without a capable GPU, with reduced motion, on data saver, or if 3D fails, and it is what search engines read. It must be readable before scripts load.
-- **Only `journey-scene.tsx` may import three.js.** It is loaded on demand, so devices that get the basic page never download it.
+- **Only `journey-scene.tsx`, and `journey-finish.tsx` which it loads, may import three.js.** They are loaded on demand, so devices that get the basic page never download it.
 - **Measure scroll with `screenHeight()`**, not `window.innerHeight`, which changes as a phone's address bar hides.
 - **Adding a chapter** means adding to `CHAPTERS`, `content` in `journey-page.tsx`, a section in `basic-page.tsx`, and an entry in `STRUCTURES`, `SHOTS` and `LIGHTS` (and moving `ALERT`).
 - **Clicking a list item stays in place**: a small animation in that section, no scrolling.
