@@ -1,8 +1,6 @@
 "use client"
 
 import dynamic from "next/dynamic"
-
-// Dynamically import the diagnostic tool with no SSR
 const DiagnosticTool = dynamic(() => import("@/components/diagnostic-tool").then((mod) => mod.DiagnosticTool), {
   ssr: false,
 })
@@ -10,4 +8,3 @@ const DiagnosticTool = dynamic(() => import("@/components/diagnostic-tool").then
 export default function ClientDiagnosticWrapper() {
   return <DiagnosticTool />
 }
-

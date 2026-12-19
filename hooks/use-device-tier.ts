@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react"
 
 /**
- * - "full": capable device, continuous 3D
- * - "lite": 3D on demand only, low resolution, no MSAA, no auto-rotate
- * - "none": no WebGL download at all; static 2D only
+ * - "full": capable device
+ * - "lite": phones and weaker computers; 3D at lower quality
+ * - "none": the basic page; three.js is never downloaded
  * - null:   not determined yet (SSR / first render)
  */
 export type DeviceTier = "full" | "lite" | "none"
@@ -31,7 +31,7 @@ function hasGpu() {
   }
 }
 
-export function detectDeviceTier(): DeviceTier {
+function detectDeviceTier(): DeviceTier {
   const nav = navigator as NavigatorExtras
   const memory = nav.deviceMemory ?? 8 // Safari/Firefox don't expose it
   const cores = nav.hardwareConcurrency ?? 8
@@ -40,9 +40,8 @@ export function detectDeviceTier(): DeviceTier {
 
   if (!hasGpu() || conn?.saveData || slowNetwork || memory <= 2 || cores <= 2) return "none"
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   const coarsePointer = window.matchMedia("(pointer: coarse)").matches
-  if (reducedMotion || coarsePointer || memory <= 4 || cores <= 4) return "lite"
+  if (coarsePointer || memory <= 4 || cores <= 4) return "lite"
 
   return "full"
 }

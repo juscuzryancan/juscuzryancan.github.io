@@ -59,7 +59,7 @@ type World = {
   time: number
   paused: boolean
   picks: Picks
-  /** The open job and project, easing toward the latest choice. Jobs count on past 3 as they go round. */
+  /** The open job and project, easing toward the latest choice. Jobs count on past the last as they go round. */
   job: number
   project: number
   pointer: { x: number; y: number; active: boolean }

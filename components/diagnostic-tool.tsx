@@ -28,29 +28,20 @@ export function DiagnosticTool() {
     errors: [],
     warnings: [],
   })
-
-  // Get performance metrics
   const performanceMetrics = usePerformanceMonitor(isOpen)
 
   useEffect(() => {
     try {
-      // Collect diagnostic information
       const errors: string[] = []
       const warnings: string[] = []
-
-      // Check if window is defined
       const windowDefined = typeof window !== "undefined"
       if (!windowDefined) {
         errors.push("Window object is not defined")
       }
-
-      // Check if document is defined
       const documentDefined = typeof document !== "undefined"
       if (!documentDefined) {
         errors.push("Document object is not defined")
       }
-
-      // Check localStorage availability
       let localStorageAvailable = false
       try {
         localStorageAvailable = !!window.localStorage
@@ -59,13 +50,9 @@ export function DiagnosticTool() {
       } catch (e) {
         warnings.push("LocalStorage is not available: " + (e as Error).message)
       }
-
-      // Get browser info
       const browserInfo = windowDefined
         ? `${navigator.userAgent} | ${window.innerWidth}x${window.innerHeight}`
         : "Unknown browser"
-
-      // Check for WebGL support (needed for 3D)
       let webGLSupported = false
       if (windowDefined && documentDefined) {
         try {
@@ -79,21 +66,15 @@ export function DiagnosticTool() {
           warnings.push("Error checking WebGL support: " + (e as Error).message)
         }
       }
-
-      // Check for animation performance issues
       if (performanceMetrics.fps < 30 && performanceMetrics.fps > 0) {
         warnings.push(`Low FPS detected (${performanceMetrics.fps}). Animations may not be smooth.`)
       }
-
-      // Check for memory issues
       if (
         performanceMetrics.memory &&
         performanceMetrics.memory.usedJSHeapSize > 0.8 * performanceMetrics.memory.jsHeapSizeLimit
       ) {
         warnings.push("High memory usage detected. This may cause performance issues.")
       }
-
-      // Update state with diagnostic info
       setDiagnostics({
         browserInfo,
         windowDefined,
@@ -109,10 +90,8 @@ export function DiagnosticTool() {
   }, [performanceMetrics.fps, performanceMetrics.memory])
 
   if (!diagnostics.windowDefined) {
-    return null // Don't render anything server-side
+    return null
   }
-
-  // Format bytes to human-readable format
   const formatBytes = (bytes: number) => {
     if (bytes === 0) return "0 Bytes"
     const k = 1024
@@ -312,7 +291,6 @@ export function DiagnosticTool() {
                 size="sm"
                 className="text-xs"
                 onClick={() => {
-                  // Clear localStorage
                   try {
                     localStorage.clear()
                     sessionStorage.clear()
@@ -331,4 +309,3 @@ export function DiagnosticTool() {
     </div>
   )
 }
-

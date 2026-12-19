@@ -3,7 +3,7 @@
 
 import Image from "next/image"
 import { DIM, LINK, Title } from "@/components/steel"
-import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
+import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
 import { CHAPTERS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -24,7 +24,7 @@ const External = ({ href, children }: { href: string; children: React.ReactNode 
 
 export default function BasicPage() {
   return (
-    <div className={cn("min-h-screen overflow-x-clip bg-[#0a0c0d] text-[#dfe3da]")}>
+    <div className="min-h-screen overflow-x-clip bg-[#0a0c0d] text-[#dfe3da]">
       <nav aria-label="Sections" className="z-20 grid grid-cols-3 gap-x-4 bg-[#0a0c0d] px-5 py-2 text-sm md:sticky md:top-0 md:flex md:gap-x-8 md:px-14">
         {CHAPTERS.map((c) => (
           <a key={c.id} href={`#${c.id}`} className={cn("py-3 transition-colors hover:text-[#d9a441]", DIM)}>{c.name}</a>
@@ -58,11 +58,11 @@ export default function BasicPage() {
 
         <Section id="skills" title="Skills">
           <dl className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
-            {skillCategories.map((c) => (
-              <div key={c.id}>
+            {skills.map((c) => (
+              <div key={c.name}>
                 <dt className={cn("mb-2 text-sm", DIM)}>{c.name}</dt>
-                {skillsData[c.id].map((s) => (
-                  <dd key={s.name} className="leading-loose">{s.name}</dd>
+                {c.items.map((s) => (
+                  <dd key={s} className="leading-loose">{s}</dd>
                 ))}
               </div>
             ))}
@@ -75,15 +75,7 @@ export default function BasicPage() {
               <li key={job.id} className="border-l border-[#d9a441] pl-5">
                 <h3 className="text-xl font-medium">{job.company}</h3>
                 <p className={cn("text-sm", DIM)}>{[job.title, job.period, job.location].filter(Boolean).join(", ")}</p>
-                {job.description && <p className="pt-4 leading-relaxed">{job.description}</p>}
-                {job.responsibilities.length > 0 && (
-                  <ul className="list-disc space-y-2 pl-5 pt-4 leading-relaxed marker:text-[#5c6359]">
-                    {job.responsibilities.map((r) => <li key={r}>{r}</li>)}
-                  </ul>
-                )}
-                {job.metrics.length > 0 && (
-                  <p className="pt-4">{job.metrics.map((m) => `${m.value} ${m.label.toLowerCase().replace("pdfs", "PDFs")}`).join(", ")}</p>
-                )}
+                <p className="pt-4 leading-relaxed">{job.description}</p>
                 {job.skills.length > 0 && <p className={cn("pt-4 text-sm leading-relaxed", DIM)}>{job.skills.join(", ")}</p>}
               </li>
             ))}

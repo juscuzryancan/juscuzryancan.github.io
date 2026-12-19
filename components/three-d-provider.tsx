@@ -1,6 +1,6 @@
 "use client"
 
-// Decides whether a visitor gets the 3D site. Everyone does, except on devices that can't run it
+// Decides whether a visitor gets the 3D site. Everyone does, except on devices that can't run it,
 // for people who ask their system for reduced motion, and on screens too short for a section
 // to fit (phones on their side, or zoomed in): they get the basic page, which scrolls normally.
 // Must not import three.

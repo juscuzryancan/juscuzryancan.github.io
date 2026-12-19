@@ -23,12 +23,7 @@
       }
     ],
     "paths": {
-      "@/*": ["./*"],
-      "@/components/*": ["./components/*"],
-      "@/lib/*": ["./lib/*"],
-      "@/hooks/*": ["./hooks/*"],
-      "@/utils/*": ["./lib/utils/*"],
-      "@/ui/*": ["./components/ui/*"]
+      "@/*": ["./*"]
     }
   },
   "include": [

@@ -9,8 +9,6 @@
     --foreground: 45 30% 98%;
     --card: 10 10% 12%;
     --card-foreground: 45 30% 98%;
-    --popover: 10 10% 12%;
-    --popover-foreground: 45 30% 98%;
     --primary: 5 57% 60%;
     --primary-foreground: 0 0% 100%;
     --secondary: 20 65% 61%;
@@ -38,7 +36,6 @@
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
-    /* Prevent text size adjustment on orientation change */
     -webkit-text-size-adjust: 100%;
   }
 
@@ -47,14 +44,12 @@
     outline-offset: 4px;
   }
 
-  /* Improve touch targets on mobile */
   button,
   a {
     @apply touch-manipulation;
   }
 }
 
-/* Responsive font sizes */
 @media (max-width: 640px) {
   h1 {
     font-size: clamp(1.75rem, 5vw, 2.25rem);

@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { PauseButton, useScene } from "@/components/scene-host"
 import { DIM, LINK, Title } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
-import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
+import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
 import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TRANSITION } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -44,7 +44,7 @@ function Experience({ at, onOpen }: ListProps) {
       <ul>
         {experiences.map((job, i) => (
           <Focus key={job.id} open={at === i} onOpen={() => onOpen(i)} title={job.company} aside={`${job.title}, ${job.period}`}>
-            <p className="pt-3 leading-relaxed">{job.description || job.responsibilities[0]}</p>
+            <p className="pt-3 leading-relaxed">{job.description}</p>
             {job.skills.length > 0 && <p className={cn("hidden pt-2 text-sm leading-relaxed md:block", DIM)}>{job.skills.join(", ")}</p>}
           </Focus>
         ))}
@@ -84,26 +84,26 @@ function usedIn(skill: string) {
 }
 
 function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void }) {
-  const name = picked && skillsData[skillCategories[picked.ring].id][picked.item].name
+  const name = picked && skills[picked.ring].items[picked.item]
   const places = name ? usedIn(name) : []
   return (
     <>
       <Title>Skills</Title>
       <dl className="grid grid-cols-[auto_auto] justify-start gap-x-8 gap-y-7 text-sm md:gap-x-12">
-        {skillCategories.map((c, ring) => (
-          <div key={c.id}>
+        {skills.map((c, ring) => (
+          <div key={c.name}>
             <dt className={cn("mb-2 text-sm", DIM)}>{c.name}</dt>
-            {skillsData[c.id].map((s, item, all) => {
+            {c.items.map((s, item, all) => {
               const on = picked?.ring === ring && picked.item === item
               return (
-                <dd key={s.name}>
+                <dd key={s}>
                   <button
                     type="button"
                     aria-pressed={on}
                     onClick={() => onPick(on ? null : { ring, item, count: all.length })}
                     className={cn("py-0.5 text-left leading-relaxed transition-colors hover:text-[#d9a441] md:text-base", on && "text-[#d9a441] underline underline-offset-4")}
                   >
-                    {s.name}
+                    {s}
                   </button>
                 </dd>
               )
@@ -112,7 +112,7 @@ function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void
         ))}
       </dl>
       <p aria-live="polite" className={cn("mt-6 min-h-12 text-sm leading-relaxed", DIM)}>
-        {places.length > 0 && `${name}: used in ${places.join(", ")}`}
+        {places.length > 0 && `${name}: used in ${places.join(", ").replace("This website", "this website")}`}
       </p>
     </>
   )
@@ -254,8 +254,8 @@ export default function JourneyPage() {
           <div className="sticky top-0 flex h-svh flex-col justify-end p-5 pb-6 md:justify-center md:p-14">
             <div ref={(el) => void (panels.current[i] = el)} className={cn(
                 "w-full max-w-md",
-                // The tallest list reaches above the page's backing on phones, so it brings its own.
-                c.id === "experience" && "max-md:bg-[#0a0c0d]/85 max-md:shadow-[0_0_20px_20px_rgba(10,12,13,0.85)]",
+                // The tallest lists reach above the page's backing on phones, so they bring their own.
+                ["skills", "experience"].includes(c.id) && "max-md:bg-[#0a0c0d]/85 max-md:shadow-[0_0_20px_20px_rgba(10,12,13,0.85)]",
               )}>
               {content[i]}
             </div>
