@@ -3,7 +3,7 @@
 
 import Image from "next/image"
 import { DIM, LINK, Title } from "@/components/steel"
-import { ABOUT, experiences, GITHUB, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
+import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
 import { CHAPTERS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -42,7 +42,7 @@ export default function BasicPage() {
           />
           <div className="relative max-w-md">
             <h1 className="text-4xl font-medium tracking-tight md:text-6xl">Ryan Riley Puzon</h1>
-            <p className={cn("mt-3 text-lg", DIM)}>Software Engineer</p>
+            <p className={cn("mt-3 text-lg", DIM)}>{HEADLINE}</p>
           </div>
         </section>
 
@@ -74,7 +74,7 @@ export default function BasicPage() {
             {experiences.map((job) => (
               <li key={job.id} className="border-l border-[#d9a441] pl-5">
                 <h3 className="text-xl font-medium">{job.company}</h3>
-                <p className={cn("text-sm", DIM)}>{job.title}, {job.period}, {job.location}</p>
+                <p className={cn("text-sm", DIM)}>{[job.title, job.period, job.location].filter(Boolean).join(", ")}</p>
                 {job.description && <p className="pt-4 leading-relaxed">{job.description}</p>}
                 {job.responsibilities.length > 0 && (
                   <ul className="list-disc space-y-2 pl-5 pt-4 leading-relaxed marker:text-[#5c6359]">
@@ -84,7 +84,7 @@ export default function BasicPage() {
                 {job.metrics.length > 0 && (
                   <p className="pt-4">{job.metrics.map((m) => `${m.value} ${m.label.toLowerCase().replace("pdfs", "PDFs")}`).join(", ")}</p>
                 )}
-                <p className={cn("pt-4 text-sm leading-relaxed", DIM)}>{job.skills.join(", ")}</p>
+                {job.skills.length > 0 && <p className={cn("pt-4 text-sm leading-relaxed", DIM)}>{job.skills.join(", ")}</p>}
               </li>
             ))}
           </ul>
@@ -101,7 +101,7 @@ export default function BasicPage() {
                   <Image src={p.imageUrl} alt={`Screenshot of ${p.title}`} width={1200} height={675} className="still mt-5 h-auto w-full border border-[#23282a]" />
                 )}
                 <p className="flex gap-6 pt-4">
-                  <External href={p.demoUrl}>Live demo<span className="sr-only"> of {p.title}</span></External>
+                  {p.demoUrl && <External href={p.demoUrl}>Live demo<span className="sr-only"> of {p.title}</span></External>}
                   <External href={p.githubUrl}>Code<span className="sr-only"> for {p.title}</span></External>
                 </p>
               </li>

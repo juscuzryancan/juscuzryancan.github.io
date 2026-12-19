@@ -6,14 +6,14 @@ import { useEffect, useRef, useState } from "react"
 import { PauseButton, useScene } from "@/components/scene-host"
 import { DIM, LINK, Title } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
-import { ABOUT, experiences, GITHUB, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
+import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
 import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TRANSITION } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
 /** A list item; one is open at a time. */
 function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
   return (
-    <li className={cn("border-l py-3 pl-5 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
+    <li className={cn("border-l py-2 pl-5 md:py-3 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
       <button
         type="button"
         aria-expanded={open}
@@ -45,7 +45,7 @@ function Experience({ at, onOpen }: ListProps) {
         {experiences.map((job, i) => (
           <Focus key={job.id} open={at === i} onOpen={() => onOpen(i)} title={job.company} aside={`${job.title}, ${job.period}`}>
             <p className="pt-3 leading-relaxed">{job.description || job.responsibilities[0]}</p>
-            <p className={cn("pt-2 text-sm leading-relaxed", DIM)}>{job.skills.join(", ")}</p>
+            {job.skills.length > 0 && <p className={cn("hidden pt-2 text-sm leading-relaxed md:block", DIM)}>{job.skills.join(", ")}</p>}
           </Focus>
         ))}
       </ul>
@@ -62,7 +62,7 @@ function Projects({ at, onOpen }: ListProps) {
           <Focus key={p.id} open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
             <p className="pt-3 leading-relaxed">{p.description}</p>
             <p className="flex gap-6 pt-3">
-              <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo<span className="sr-only"> of {p.title}</span></a>
+              {p.demoUrl && <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo<span className="sr-only"> of {p.title}</span></a>}
               <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code<span className="sr-only"> for {p.title}</span></a>
             </p>
           </Focus>
@@ -168,7 +168,7 @@ export default function JourneyPage() {
   const content = [
     <>
       <h1 className="text-4xl font-medium tracking-tight md:text-6xl">Ryan Riley Puzon</h1>
-      <p className={cn("mt-3 text-lg", DIM)}>Software Engineer</p>
+      <p className={cn("mt-3 text-lg", DIM)}>{HEADLINE}</p>
     </>,
     <>
       <Title>About</Title>
@@ -251,8 +251,12 @@ export default function JourneyPage() {
           className="relative"
           style={{ height: `${(c.hold + (i < CHAPTERS.length - 1 ? TRANSITION : 1)) * 100}vh` }}
         >
-          <div className="sticky top-0 flex h-svh flex-col justify-end p-5 pb-10 md:justify-center md:p-14">
-            <div ref={(el) => void (panels.current[i] = el)} className="w-full max-w-md">
+          <div className="sticky top-0 flex h-svh flex-col justify-end p-5 pb-6 md:justify-center md:p-14">
+            <div ref={(el) => void (panels.current[i] = el)} className={cn(
+                "w-full max-w-md",
+                // The tallest list reaches above the page's backing on phones, so it brings its own.
+                c.id === "experience" && "max-md:bg-[#0a0c0d]/85 max-md:shadow-[0_0_20px_20px_rgba(10,12,13,0.85)]",
+              )}>
               {content[i]}
             </div>
           </div>

@@ -30,6 +30,7 @@ import {
   Vector3,
 } from "three"
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js"
+import { experiences } from "@/lib/content"
 import { ALARM_SECONDS, locate, type Pick, type Picks, screenHeight } from "@/lib/journey"
 
 const BACKGROUND = "#0a0c0d"
@@ -311,7 +312,7 @@ const FORWARD = new Vector3(0, 0, 1)
 /** `unit` is the plate radius that makes the grid 24 across, whatever the plate count. */
 type Structure = (o: Place, i: number, n: number, cells: Cell[], unit: number, t: number, at: number, pick: Pick) => void
 
-const JOBS = 3
+const JOBS = experiences.length
 
 /** The sheet of plates in Projects: how far forward it is at a point. */
 const sheet = (x: number, y: number, t: number) =>
@@ -381,11 +382,11 @@ const STRUCTURES: Structure[] = [
   },
   // Experience: a needle per job, on a carousel. The open one comes to the front and unfolds.
   (o, i, n, _cells, _unit, t, at) => {
-    const k = i % 3
-    const s = shell("spire", Math.floor(n / 3))
+    const k = i % JOBS
+    const s = shell("spire", Math.floor(n / JOBS))
     const round = ((k - at) * Math.PI * 2) / JOBS
     const up = smoothstep(Math.cos(round), 0.2, 0.95)
-    const index = Math.floor(i / 3)
+    const index = Math.floor(i / JOBS)
     const row = s.rows[Math.floor(index / s.count)]
     const pulse = Math.max(0, Math.sin((row?.y ?? 0) * 0.2 - t * 0.7 + ((index % s.count) / s.count) * Math.PI * 2)) ** 3
     const open = up * pulse

@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThreeDProvider } from "@/components/three-d-provider";
 import { SceneHost } from "@/components/scene-host";
+import { HEADLINE } from "@/lib/content";
 import { mono } from "@/components/steel";
 import ClientDiagnosticWrapper from "@/components/client-diagnostic-wrapper";
 
 export const metadata: Metadata = {
   title: "Ryan Riley Puzon | Software Engineer",
-  description: "Software Engineer specializing in Full Stack Development",
+  description: HEADLINE,
   icons: "/ryfav.PNG",
 };
 

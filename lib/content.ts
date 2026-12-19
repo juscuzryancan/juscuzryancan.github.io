@@ -1,29 +1,45 @@
 // What the site says, shared by the 3D site and the basic page.
 
-export const experiences = [
+type Job = {
+  id: string
+  title: string
+  company: string
+  location: string
+  period: string
+  type: string
+  description: string
+  responsibilities: string[]
+  skills: string[]
+  metrics: { value: string; label: string }[]
+  color: string
+}
+
+export const experiences: Job[] = [
+  {
+    id: "guidewire",
+    title: "Software Engineer",
+    company: "Guidewire",
+    location: "",
+    period: "April 2026 - Present",
+    type: "work",
+    description: "Working on an AI agent.",
+    responsibilities: [],
+    skills: [],
+    metrics: [],
+    color: "from-indigo-600 to-purple-600",
+  },
   {
     id: "wmt",
     title: "Software Engineer",
     company: "Walmart",
     location: "San Bruno, CA",
-    period: "April 2024 - Present",
+    period: "April 2024 - April 2026",
     type: "work",
     description:
-      "Part of the Data Instrumentation Team as an Analytics Engineer",
-    responsibilities: [
-      "Implement a tagging system for Sam's club ecommerce frontend components",
-      "Created an analytics dashboard to track the impact of the tagging system which is closely used by our VPs",
-      "Migrated legacy analytics engine to a new frontend component system",
-      "Assured the quality of the data by QAing the tags emitted by the new system"
-      // "Architected a decentralized energy solution leveraging AWS Lambda, Docker, and cloud computing to enhance sustainability in underserved communities",
-      // "Created and deployed real-time monitoring tools to track the impact of community projects, providing data-driven insights for resource allocation",
-      // "Forged strategic partnerships with 40+ community centers across Brooklyn, deploying ML models to assess and optimize program reach",
-    ],
-    skills: ["Engine Migration", "Node.js", "Adobe Analytics", "QA", "Git", "Mobile App Emulators",  ],
-    metrics: [
-      { value: "500+", label: "Audited Tags" },
-      { value: "100+", label: "Tagged Components" },
-    ],
+      "Helped move Sam's Club's ecommerce frontend from Adobe Analytics to an in-house tagging system. Tagged 100+ components, audited 500+ tags, and built a dashboard our VPs used to track the rollout.",
+    responsibilities: [],
+    skills: ["Engine Migration", "Node.js", "Adobe Analytics", "QA", "Git", "Mobile App Emulators"],
+    metrics: [],
     color: "from-indigo-600 to-purple-600",
   },
   {
@@ -90,6 +106,24 @@ export const experiences = [
 
 export const projects = [
   {
+    id: 0,
+    title: "This website",
+    category: "web",
+    description:
+      "About 1,000 steel plates that rebuild into a new structure for each section as you scroll. Devices that can't run 3D get a plain version of the same page.",
+    longDescription: "",
+    technologies: ["React", "TypeScript", "Next.js", "Three.js"],
+    imageUrl: "",
+    demoUrl: "",
+    githubUrl: "https://github.com/juscuzryancan/juscuzryancan.github.io",
+    color: "from-blue-600 to-violet-600",
+    featured: true,
+    completed: "2026",
+    teamSize: 1,
+    difficulty: 5,
+    achievements: ["Created"],
+  },
+  {
     id: 1,
     title: "Virtual Traders",
     category: "web",
@@ -105,40 +139,6 @@ export const projects = [
     completed: "2020",
     teamSize: 4,
     difficulty: 5,
-    achievements: ["Created"],
-  },
-  {
-    id: 2,
-    title: "Fitness Tracker",
-    category: "web",
-    description: "Fullstack application for a fitness tracker",
-    longDescription: "",
-    technologies: ["React"],
-    imageUrl: "",
-    demoUrl: "https://lit-tor-21021-b8c9417056cb.herokuapp.com/",
-    githubUrl: "https://github.com/juscuzryancan/FitnessTrac.kr",
-    color: "from-blue-600 to-violet-600",
-    featured: true,
-    completed: "2020",
-    teamSize: 1,
-    difficulty: 3,
-    achievements: ["Created"],
-  },
-  {
-    id: 3,
-    title: "Stranger's Things",
-    category: "web",
-    description: "Craigslist clone",
-    longDescription: "",
-    technologies: ["React"],
-    imageUrl: "",
-    demoUrl: "https://kind-mahavira-29ba42.netlify.app/",
-    githubUrl: "https://github.com/juscuzryancan/strangers-react",
-    color: "from-blue-600 to-violet-600",
-    featured: true,
-    completed: "2020",
-    teamSize: 1,
-    difficulty: 3,
     achievements: ["Created"],
   },
   // {
@@ -327,6 +327,8 @@ export const skillCategories = [
   { id: "cloud", name: "Cloud & DevOps" },
 ] as const
 
-export const ABOUT = "I'm an innovative Software Engineer with expertise in Full Stack Development."
+export const HEADLINE = "Software Engineer working on AI agents"
+export const ABOUT =
+  "I'm a software engineer building AI agents at Guidewire. I like problems that start out vague and end as something people can use. Before this, I spent two years at Walmart, helping move Sam's Club off Adobe Analytics and onto an in-house tagging system."
 export const GITHUB = "https://github.com/juscuzryancan"
 export const LINKEDIN = "https://www.linkedin.com/in/ryanrileypuzon"
