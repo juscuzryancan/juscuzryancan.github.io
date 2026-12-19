@@ -43,8 +43,8 @@ export const experiences: Job[] = [
     title: "Student",
     company: "Fullstack Academy",
     location: "Remote",
-    period: "2020 - 2020",
-    description: "Web Development Bootcamp",
+    period: "2020",
+    description: "Web development bootcamp",
     skills: ["HTML", "CSS", "JavaScript", "React", "Node.js", "Express", "PostgreSQL", "Git", "Collaboration"],
   },
 ]
@@ -62,7 +62,7 @@ export const projects = [
   {
     id: 1,
     title: "Virtual Traders",
-    description: "A fullstack application for a trading card shop with a full frontend and backend",
+    description: "A full stack trading card shop",
     technologies: ["React", "Express", "Node.js", "PostgreSQL"],
     imageUrl: "/virtual-traders.webp",
     demoUrl: "https://virtual-trader-44d67a97b643.herokuapp.com/",
