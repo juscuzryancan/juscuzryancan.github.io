@@ -5,7 +5,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { useScene } from "@/components/scene-host"
+import { PauseButton, useScene } from "@/components/scene-host"
 import { useThreeD } from "@/components/three-d-provider"
 import { ALARM_SECONDS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
@@ -24,6 +24,7 @@ const CSS = `
 .alarm { animation: alarm ${ALARM_SECONDS}s ease-out infinite }
 .tape { animation: tape 40s linear infinite }
 .tear { animation: tear ${ALARM_SECONDS * 2}s steps(1) infinite }
+html.paused :is(.alarm, .tape, .tear) { animation-play-state: paused }
 @media (prefers-reduced-motion: reduce) { .alarm, .tape, .tear { animation: none } .alarm { opacity: .5 } }
 `
 
@@ -63,11 +64,20 @@ export default function AlertPage() {
         style={{ background: "radial-gradient(ellipse at center, transparent 35%, rgba(255,30,15,.6) 115%)" }}
       />
       </div>
+      {/* Backing for the text, on the left or along the bottom on phones. */}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0a0203] via-[#0a0203]/85 via-50% to-transparent to-75% transition-opacity duration-700 md:bg-gradient-to-r md:from-[#0a0203]/90 md:via-[#0a0203]/70 md:via-30% md:to-60%",
+          leaving && "opacity-0",
+        )}
+      />
       <Tape className={cn("top-0 transition-transform duration-500 ease-in", leaving && "-translate-y-full")} />
       <Tape className={cn("bottom-0 transition-transform duration-500 ease-in", leaving && "translate-y-full")} reverse />
 
-      <div className={cn("absolute inset-0 flex flex-col justify-end p-5 pb-20 transition-opacity duration-500 md:justify-center md:p-14", leaving && "opacity-0")}>
-        <p className="flex items-center gap-3 text-lg font-medium text-[#ff4a3a]">
+      <PauseButton className="absolute bottom-12 right-5 z-10 bg-[#0a0203] px-3 py-2 text-sm hover:underline md:right-14" />
+      <div className={cn("absolute inset-0 flex flex-col justify-end p-5 pb-28 transition-opacity duration-500 md:justify-center md:p-14", leaving && "opacity-0")}>
+        <p className="flex items-center gap-3 text-lg font-medium text-[#ff8a7d]">
           <span aria-hidden className="alarm h-3 w-3 bg-[#ff2a1a]" />
           System error
         </p>

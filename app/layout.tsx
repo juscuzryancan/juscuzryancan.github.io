@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 // Keep the basic page from flashing up before the 3D site replaces it. Gives up after 2.5s.
 const DECIDING_CSS =
   "html,html body{background:#0a0c0d}html.deciding body{visibility:hidden}html.deciding .still{display:none}";
-const DECIDING = `(function(){try{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;var c=document.documentElement.classList;c.add("deciding");setTimeout(function(){c.remove("deciding")},2500)}catch(e){}})()`;
+const DECIDING = `(function(){try{if(matchMedia("(prefers-reduced-motion: reduce), (max-height: 32em)").matches)return;var c=document.documentElement.classList;c.add("deciding");setTimeout(function(){c.remove("deciding")},2500)}catch(e){}})()`;
 
 export default function RootLayout({
   children,

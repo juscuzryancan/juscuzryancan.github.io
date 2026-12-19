@@ -54,6 +54,9 @@ type World = {
   surge: number
   /** 1 on the 404 page, easing to 0 as the visitor leaves it. */
   alarm: number
+  /** Seconds of motion so far. Stands still while the visitor has motion paused. */
+  time: number
+  paused: boolean
   picks: Picks
   /** The open job and project, easing toward the latest choice. Jobs count on past 3 as they go round. */
   job: number
@@ -61,9 +64,10 @@ type World = {
   pointer: { x: number; y: number; active: boolean }
 }
 
-function useWorld(picks: Picks, alert: boolean) {
-  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, sub: 0, change: 0, surge: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
+function useWorld(picks: Picks, alert: boolean, paused: boolean) {
+  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, time: 0, paused, sub: 0, change: 0, surge: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
   useEffect(() => void (world.current.picks = picks), [picks])
+  useEffect(() => void (world.current.paused = paused), [paused])
   useEffect(() => {
     const { pointer } = world.current
     const scroll = () => Object.assign(world.current, locate(window.scrollY / screenHeight()))
@@ -512,9 +516,9 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
     return burst
   }
 
-  useFrame(({ camera, clock }, delta) => {
+  useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 1 / 30)
-    const t = clock.elapsedTime
+    const t = world.current.time
     glow.value.setRGB(1, lerp(0.5, 0.06, world.current.alarm), lerp(0.1, 0.03, world.current.alarm))
     steel.color.lerpColors(WHITE, RED, world.current.alarm * 0.85)
     const { cells, n, plates, from, to, unit } = sim
@@ -617,10 +621,11 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
   const now = useRef<Shot | null>(null)
   const sway = useRef({ x: 0, y: 0, roll: 0 })
 
-  useFrame(({ camera: cam, size: view, clock, scene }, delta) => {
+  useFrame(({ camera: cam, size: view, scene }, delta) => {
     const camera = cam as PerspectiveCamera
     const dt = Math.min(delta, 0.05)
     const w = world.current
+    if (!w.paused) w.time += dt
     const aspect = view.width / view.height
     const side = smoothstep(aspect, 0.8, 1.3)
     w.surge = Math.sin(w.change * Math.PI)
@@ -687,7 +692,7 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     lamp.current!.position.subVectors(now.current.look, camera.position).setLength(26).add(camera.position)
     if (red > 0) {
       // A beacon sweeping round the sphere, and a jolt on every beat.
-      const t = clock.elapsedTime
+      const t = w.time
       const turn = (t / ALARM_SECONDS) * Math.PI
       lamp.current!.position.set(Math.cos(turn) * 27, 6, Math.sin(turn) * 27)
       lamp.current!.intensity = 9000 * red
@@ -742,9 +747,9 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
     mesh.current!.instanceColor!.needsUpdate = true
   }, [count])
 
-  useFrame(({ camera, clock }, delta) => {
-    const dt = Math.min(delta, 1 / 30)
-    const t = clock.elapsedTime
+  useFrame(({ camera }, delta) => {
+    const dt = world.current.paused ? 0 : Math.min(delta, 1 / 30)
+    const t = world.current.time
     const { pos, vel, next, cells } = sim
     const { surge, pointer, alarm } = world.current
     paint.current!.color.lerpColors(WHITE, RED, alarm)
@@ -871,8 +876,8 @@ function SlowCheck({ onSlow }: { onSlow: () => void }) {
 
 const NOTHING: Picks = { skill: null, job: 0, project: 0 }
 
-export default function JourneyScene({ lite, picks = NOTHING, alert = false }: { lite: boolean; picks?: Picks; alert?: boolean }) {
-  const world = useWorld(picks, alert)
+export default function JourneyScene({ lite, picks = NOTHING, alert = false, paused = false }: { lite: boolean; picks?: Picks; alert?: boolean; paused?: boolean }) {
+  const world = useWorld(picks, alert, paused)
   const [count, setCount] = useState(lite ? 600 : 2400)
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null)
   const [dead, setDead] = useState(false)

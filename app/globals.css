@@ -42,6 +42,11 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  :focus-visible {
+    outline: 2px solid #d9a441;
+    outline-offset: 4px;
+  }
+
   /* Improve touch targets on mobile */
   button,
   a {

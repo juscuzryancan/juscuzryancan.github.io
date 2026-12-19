@@ -3,7 +3,7 @@
 // 3D mode: one structure that rebuilds itself for each section of the page.
 
 import { useEffect, useRef, useState } from "react"
-import { useScene } from "@/components/scene-host"
+import { PauseButton, useScene } from "@/components/scene-host"
 import { DIM, LINK, Title } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
 import { ABOUT, experiences, GITHUB, LINKEDIN, projects, skillCategories, skillsData } from "@/lib/content"
@@ -13,12 +13,12 @@ import { cn } from "@/lib/utils"
 /** A list item; one is open at a time. */
 function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
   return (
-    <li className={cn("border-l py-3 pl-5 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#343a35]")}>
+    <li className={cn("border-l py-3 pl-5 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
       <button
         type="button"
         aria-expanded={open}
         onClick={onOpen}
-        className={cn("block w-full text-left transition-opacity duration-300 hover:opacity-100", open ? "opacity-100" : "opacity-50")}
+        className={cn("block w-full text-left transition-colors duration-300 hover:text-[#d9a441]", !open && "text-[#b4bab0]")}
       >
         <span className="block text-xl font-medium">{title}</span>
         <span className={cn("block text-sm", DIM)}>{aside}</span>
@@ -62,8 +62,8 @@ function Projects({ at, onOpen }: ListProps) {
           <Focus key={p.id} open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
             <p className="pt-3 leading-relaxed">{p.description}</p>
             <p className="flex gap-6 pt-3">
-              <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo</a>
-              <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code</a>
+              <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo<span className="sr-only"> of {p.title}</span></a>
+              <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code<span className="sr-only"> for {p.title}</span></a>
             </p>
           </Focus>
         ))}
@@ -101,7 +101,7 @@ function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void
                     type="button"
                     aria-pressed={on}
                     onClick={() => onPick(on ? null : { ring, item, count: all.length })}
-                    className={cn("py-0.5 text-left leading-relaxed transition-colors hover:text-[#d9a441] md:text-base", on && "text-[#d9a441]")}
+                    className={cn("py-0.5 text-left leading-relaxed transition-colors hover:text-[#d9a441] md:text-base", on && "text-[#d9a441] underline underline-offset-4")}
                   >
                     {s.name}
                   </button>
@@ -121,6 +121,7 @@ function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void
 export default function JourneyPage() {
   useSettle()
   const [chapter, setChapter] = useState(0)
+  const [menu, setMenu] = useState(false)
   const [picks, setPicks] = useState<Picks>({ skill: null, job: 0, project: 0 })
   useScene(false, picks)
   const pick = (change: Partial<Picks>) => setPicks((p) => ({ ...p, ...change }))
@@ -145,7 +146,8 @@ export default function JourneyPage() {
         const away = i === CHAPTERS.length - 1 ? before : Math.max(before, after)
         const shown = Math.min(1, Math.max(0, 1 - away / 0.22))
         el.style.opacity = String(shown)
-        el.style.visibility = shown === 0 ? "hidden" : "visible"
+        // Hidden by opacity alone, so screen readers can still read the whole page in order.
+        el.style.pointerEvents = shown < 0.5 ? "none" : "auto"
         el.style.transform = `translate3d(0, ${(before > after ? 1 : -1) * (1 - shown) * 40}px, 0)`
       })
     }
@@ -157,6 +159,11 @@ export default function JourneyPage() {
       window.removeEventListener("resize", update)
     }
   }, [])
+
+  // Tabbing to something in another section goes there.
+  const reveal = (i: number) => {
+    if (panels.current[i]?.style.opacity !== "1") goTo(STARTS[i] + 0.02, "instant")
+  }
 
   const content = [
     <>
@@ -180,34 +187,67 @@ export default function JourneyPage() {
   ]
 
   return (
-    <main id="journey" className={cn("appear relative text-[#dfe3da]")}>
+    <div className="appear relative text-[#dfe3da]">
       <style>{"html{scroll-behavior:auto}@keyframes appear{from{opacity:0}}.appear{animation:appear 1.2s ease-out}"}</style>
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-lvh">
         {/* Backing for the text, on the left or along the bottom on phones. */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-50% md:bg-gradient-to-r md:from-[#0a0c0d]/90 md:via-[#0a0c0d]/40 md:to-60%" />
       </div>
 
-      <nav className="fixed inset-x-0 top-0 z-20 flex gap-x-5 overflow-x-auto p-5 text-xs md:gap-x-8 md:px-14 md:py-8 md:text-sm">
-        {CHAPTERS.map((c, i) => (
-          <a
-            key={c.id}
-            href={`#${c.id}`}
-            aria-current={chapter === i ? "true" : undefined}
-            onClick={(e) => {
-              e.preventDefault()
-              goTo(STARTS[i] + 0.02, "smooth")
-            }}
-            className={cn("transition-colors hover:text-[#d9a441]", chapter === i ? "text-[#d9a441]" : DIM)}
+      <nav aria-label="Sections" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} className="fixed inset-x-0 top-0 z-20 text-sm">
+        <div className="flex items-center justify-between gap-6 bg-[#0a0c0d]/90 px-5 md:bg-transparent md:bg-gradient-to-b md:from-[#0a0c0d] md:via-[#0a0c0d]/90 md:via-60% md:to-transparent md:px-14 md:pb-8 md:pt-4">
+          <button
+            type="button"
+            aria-expanded={menu}
+            aria-controls="menu"
+            onClick={() => setMenu(!menu)}
+            className="flex h-12 items-center gap-3 md:hidden"
           >
-            {c.name}
-          </a>
-        ))}
+            <span aria-hidden className="grid gap-1.5">
+              <span className={cn("h-0.5 w-5 bg-current transition-transform", menu && "translate-y-1 rotate-45")} />
+              <span className={cn("h-0.5 w-5 bg-current transition-transform", menu && "-translate-y-1 -rotate-45")} />
+            </span>
+            <span className="sr-only">Menu, now at </span>
+            {CHAPTERS[chapter].name}
+          </button>
+          <ul
+            id="menu"
+            className={cn(
+              "absolute inset-x-0 top-12 border-y border-[#343a35] bg-[#0a0c0d] px-5 py-2 text-lg md:static md:flex md:gap-x-8 md:border-0 md:bg-transparent md:p-0 md:text-sm",
+              !menu && "hidden",
+            )}
+          >
+            {CHAPTERS.map((c, i) => (
+              <li key={c.id}>
+                <a
+                  href={`#${c.id}`}
+                  aria-current={chapter === i ? "true" : undefined}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    setMenu(false)
+                    goTo(STARTS[i] + 0.02, "smooth")
+                  }}
+                  className={cn(
+                    "block py-3 underline-offset-8 transition-colors hover:text-[#d9a441]",
+                    chapter === i ? "text-[#d9a441] underline" : "text-[#b4bab0]",
+                  )}
+                >
+                  {c.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <PauseButton className="h-12 text-[#b4bab0] transition-colors hover:text-[#d9a441]" />
+        </div>
       </nav>
 
+      <main id="journey">
       {CHAPTERS.map((c, i) => (
         <section
           key={c.id}
           id={c.id}
+          aria-label={c.name}
+          onFocus={() => reveal(i)}
           className="relative"
           style={{ height: `${(c.hold + (i < CHAPTERS.length - 1 ? TRANSITION : 1)) * 100}vh` }}
         >
@@ -218,6 +258,7 @@ export default function JourneyPage() {
           </div>
         </section>
       ))}
-    </main>
+      </main>
+    </div>
   )
 }

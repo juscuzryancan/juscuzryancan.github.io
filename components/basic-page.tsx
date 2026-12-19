@@ -25,9 +25,9 @@ const External = ({ href, children }: { href: string; children: React.ReactNode 
 export default function BasicPage() {
   return (
     <div className={cn("min-h-screen overflow-x-clip bg-[#0a0c0d] text-[#dfe3da]")}>
-      <nav className="sticky top-0 z-20 flex gap-x-5 overflow-x-auto bg-[#0a0c0d]/90 p-5 text-xs backdrop-blur md:gap-x-8 md:px-14 md:text-sm">
+      <nav aria-label="Sections" className="z-20 grid grid-cols-3 gap-x-4 bg-[#0a0c0d] px-5 py-2 text-sm md:sticky md:top-0 md:flex md:gap-x-8 md:px-14">
         {CHAPTERS.map((c) => (
-          <a key={c.id} href={`#${c.id}`} className={cn("transition-colors hover:text-[#d9a441]", DIM)}>{c.name}</a>
+          <a key={c.id} href={`#${c.id}`} className={cn("py-3 transition-colors hover:text-[#d9a441]", DIM)}>{c.name}</a>
         ))}
       </nav>
 
@@ -38,7 +38,7 @@ export default function BasicPage() {
             alt=""
             width={1100}
             height={1100}
-            className="still pointer-events-none absolute right-[-30%] top-0 w-[120%] max-w-none [mask-image:radial-gradient(closest-side,black_80%,transparent)] md:right-[-12%] md:top-1/2 md:w-[68%] md:-translate-y-1/2"
+            className="still pointer-events-none absolute right-[-10%] top-0 w-[min(120%,60svh)] max-w-none [mask-image:radial-gradient(closest-side,black_80%,transparent)] md:right-[-12%] md:top-1/2 md:w-[min(68%,90svh)] md:-translate-y-1/2"
           />
           <div className="relative max-w-md">
             <h1 className="text-4xl font-medium tracking-tight md:text-6xl">Ryan Riley Puzon</h1>
@@ -101,8 +101,8 @@ export default function BasicPage() {
                   <Image src={p.imageUrl} alt={`Screenshot of ${p.title}`} width={1200} height={675} className="still mt-5 h-auto w-full border border-[#23282a]" />
                 )}
                 <p className="flex gap-6 pt-4">
-                  <External href={p.demoUrl}>Live demo</External>
-                  <External href={p.githubUrl}>Code</External>
+                  <External href={p.demoUrl}>Live demo<span className="sr-only"> of {p.title}</span></External>
+                  <External href={p.githubUrl}>Code<span className="sr-only"> for {p.title}</span></External>
                 </p>
               </li>
             ))}

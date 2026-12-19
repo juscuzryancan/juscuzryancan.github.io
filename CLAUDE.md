@@ -35,6 +35,7 @@ About 1,000 hexagonal steel plates form a different structure for each section, 
 - **Measure scroll with `screenHeight()`**, not `window.innerHeight`, which changes as a phone's address bar hides.
 - **Adding a chapter** means adding to `CHAPTERS`, `content` in `journey-page.tsx`, a section in `basic-page.tsx`, and an entry in `STRUCTURES`, `SHOTS` and `LIGHTS` (and moving `ALERT`).
 - **Clicking a list item stays in place**: a small animation in that section, no scrolling.
+- **Meet WCAG AA.** Text needs 4.5:1 contrast (3:1 when large) against the brightest plates that pass behind it, so keep the dark backings. Never mark state by color alone, and keep the "Pause motion" button working: anything that moves by itself must use `world.time` or stop under `html.paused`.
 - **Keep the 404 flashing under three times a second**; faster red flashing can trigger seizures.
 
 ## Look
