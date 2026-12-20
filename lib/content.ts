@@ -18,7 +18,7 @@ export const experiences: Job[] = [
     location: "",
     period: "April 2026 - Present",
     description: "Working on an AI agent.",
-    skills: [],
+    skills: ["LangChain", "LangSmith", "Evals", "Tool design", "Prompting", "Java", "Spring Boot"],
   },
   {
     id: "wmt",
@@ -36,7 +36,7 @@ export const experiences: Job[] = [
     location: "Remote",
     period: "Mar 2022 - Feb 2023",
     description: "Developed a SaaS to create PDF templates for drug companies. 100+ PDFs created.",
-    skills: ["React.js", "Node.js", "QA", "React Testing Library", "Git", "Puppeteer"],
+    skills: ["React.js", "Node.js", "QA", "React Testing Library", "Git", "Puppeteer", "AWS"],
   },
   {
     id: "fullstack-academy",
@@ -72,7 +72,7 @@ export const projects = [
     id: 2,
     title: "Fitness Tracker",
     description: "A full stack website for sharing workouts",
-    technologies: ["React"],
+    technologies: ["React", "Express", "Node.js", "PostgreSQL"],
     imageUrl: "/fitness-tracker.webp",
     demoUrl: "https://lit-tor-21021-b8c9417056cb.herokuapp.com/",
     githubUrl: "https://github.com/juscuzryancan/FitnessTrac.kr",
@@ -113,6 +113,38 @@ export const skills = [
   { name: "Frameworks", items: ["React", "Node.js", "Spring Boot", "Next.js", "Three.js"] },
   { name: "Tools", items: ["Neovim", "Adobe Analytics", "AWS", "GitHub Actions"] },
 ]
+
+/** Skills used outside the jobs and projects above, and where to see that. */
+const personal: Record<string, { name: string; href: string }> = {
+  Java: { name: "Personal projects", href: "https://github.com/juscuzryancan/shortly" },
+  "Spring Boot": { name: "Personal projects", href: "https://github.com/juscuzryancan/learning-spring" },
+  Neovim: { name: "My everyday editor", href: "https://github.com/juscuzryancan/nvim" },
+}
+
+/** Somewhere a skill was used: a job or project by its place in the list, or a link elsewhere. */
+export type Place = { name: string; href: string; job?: number; project?: number }
+
+export const jobAnchor = (id: string) => `job-${id}`
+export const projectAnchor = (id: number) => `project-${id}`
+
+/** Only this many projects are named per skill, however many use it. */
+const MOST_PROJECTS = 3
+
+/**
+ * Where a skill was used, found by matching its name against each job's `skills` and each project's
+ * `technologies`. "JavaScript/TypeScript" matches either half, "React" matches "React.js".
+ */
+export function usedIn(skill: string): { places: Place[]; more: number } {
+  const plain = (name: string) => name.toLowerCase().replace(/\.js$/, "")
+  const names = skill.split("/").map(plain)
+  const lists = (items: string[]) => items.some((item) => names.includes(plain(item)))
+  const jobs = experiences.flatMap((j, job) => (lists(j.skills) ? [{ name: j.company, href: `#${jobAnchor(j.id)}`, job }] : []))
+  const built = projects.flatMap((p, project) => (lists(p.technologies) ? [{ name: p.title, href: `#${projectAnchor(p.id)}`, project }] : []))
+  return {
+    places: [...jobs, ...built.slice(0, MOST_PROJECTS), ...(personal[skill] ? [personal[skill]] : [])],
+    more: Math.max(0, built.length - MOST_PROJECTS),
+  }
+}
 
 export const HEADLINE = "Software Engineer working on AI agents"
 export const ABOUT =

@@ -31,8 +31,10 @@ import {
 } from "three"
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js"
 import { Finish } from "@/components/journey-finish"
+import Range, { ARENA, player } from "@/components/journey-range"
 import { experiences, projects } from "@/lib/content"
-import { ALARM_SECONDS, locate, type Pick, type Picks, screenHeight } from "@/lib/journey"
+import { ALARM_SECONDS, CHAPTERS, locate, type Pick, type Picks, screenHeight, TARGET } from "@/lib/journey"
+import { range } from "@/lib/range"
 
 const BACKGROUND = "#0a0c0d"
 const AMBER = "#d9a441"
@@ -42,6 +44,8 @@ const WHITE = new Color("#ffffff")
 const ALARM_EASE = 1.9
 /** Index of the 404 alarm in the lists below, after the six chapters. */
 const ALERT = 6
+/** And of the shooting range, after that. */
+const RANGE = 7
 const noise = new ImprovedNoise()
 const { lerp, smoothstep, clamp } = MathUtils
 const UP = new Vector3(0, 1, 0)
@@ -58,6 +62,11 @@ type World = {
   heat: number
   /** 1 on the 404 page, easing to 0 as the visitor leaves it. */
   alarm: number
+  /** 1 in the shooting range, easing to 0 outside it. */
+  range: number
+  armed: boolean
+  /** Where a stray shot just struck, for the plates around it to feel. */
+  blast: Vector3 | null
   /** Seconds of motion so far. Stands still while the visitor has motion paused. */
   time: number
   paused: boolean
@@ -68,10 +77,11 @@ type World = {
   pointer: { x: number; y: number; active: boolean }
 }
 
-function useWorld(picks: Picks, alert: boolean, paused: boolean) {
-  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, time: 0, paused, sub: 0, change: 0, surge: 0, heat: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
+function useWorld(picks: Picks, alert: boolean, armed: boolean, paused: boolean) {
+  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, range: 0, armed, blast: null, time: 0, paused, sub: 0, change: 0, surge: 0, heat: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
   useEffect(() => void (world.current.picks = picks), [picks])
   useEffect(() => void (world.current.paused = paused), [paused])
+  useEffect(() => void (world.current.armed = armed), [armed])
   useEffect(() => {
     const { pointer } = world.current
     const scroll = () => Object.assign(world.current, locate(window.scrollY / screenHeight()))
@@ -323,6 +333,9 @@ const FORWARD = new Vector3(0, 0, 1)
 type Structure = (o: Place, i: number, n: number, cells: Cell[], unit: number, t: number, at: number, pick: Pick) => void
 
 const JOBS = experiences.length
+const PROJECT_STEPS = Math.max(1, projects.length - 1)
+/** How far the raised plates swing up or down per project; less in a long list, so jumps across it stay smooth. */
+const PROJECT_SWING = Math.min(2.2, 12 / PROJECT_STEPS)
 
 /** The sheet of plates in Projects: how far forward it is at a point. */
 const sheet = (x: number, y: number, t: number) =>
@@ -330,6 +343,9 @@ const sheet = (x: number, y: number, t: number) =>
 /** The surface in Contact. */
 const sea = (x: number, z: number, t: number) =>
   noise.noise(x * 0.022, z * 0.022 - t * 0.05, t * 0.05) * 13 + Math.sin(z * 0.07 + x * 0.02 + t * 0.4) * 1.2
+
+/** The spot on the Home sphere where passing plates light up: the way into the shooting range. */
+const SPOT = new Vector3(0.3, 0.5, 0.81).setLength(15.4)
 
 const STRUCTURES: Structure[] = [
   // Home: a closed sphere of armor. A wave passes over it and the plates swing open like blades.
@@ -343,7 +359,8 @@ const STRUCTURES: Structure[] = [
     onShell(o, s, i, 15, t * 0.06, open * 1.6, open * 0.95)
     for (const v of [o.pos, o.axis, o.along]) v.applyAxisAngle(FORWARD, -0.42)
     o.height = 0.4
-    o.glow = open * 0.9
+    const gap = 15 * Math.sqrt(14.5 / n) // between plates: wider on devices that get fewer
+    o.glow = Math.max(open * 0.9, (range.available ? 2 : 0) * (1 - smoothstep(o.pos.distanceTo(SPOT), gap * 0.8, gap * 1.3)))
   },
   // About: the sphere turned inside out into a passage, and the camera goes through.
   (o, i, n, _cells, _unit, t) => {
@@ -359,6 +376,23 @@ const STRUCTURES: Structure[] = [
     o.width = size * 0.985
     o.height = 0.7
     o.glow = wave > 0.75 ? (wave - 0.75) * 4 : 0
+  },
+  // Experience: a needle per job, on a carousel. The open one comes to the front and unfolds.
+  (o, i, n, _cells, _unit, t, at) => {
+    const k = i % JOBS
+    const s = shell("spire", Math.floor(n / JOBS))
+    const round = ((k - at) * Math.PI * 2) / JOBS
+    const up = smoothstep(Math.cos(round), 0.2, 0.95)
+    const index = Math.floor(i / JOBS)
+    const row = s.rows[Math.floor(index / s.count)]
+    const pulse = Math.max(0, Math.sin((row?.y ?? 0) * 0.2 - t * 0.7 + ((index % s.count) / s.count) * Math.PI * 2)) ** 3
+    const open = up * pulse
+    onShell(o, s, index, 1, t * 0.09 * (k % 2 ? -1 : 1), open * 0.9, open * 0.75)
+    o.pos.x += 13 + Math.sin(round) * 17
+    o.pos.y += -5 - (1 - up) * 5
+    o.pos.z += (Math.cos(round) - 1) * 18
+    o.height = Math.min(0.4, o.width * 0.5)
+    o.glow = open
   },
   // Skills: one armored ring per category around a core, like a gyroscope. Each skill owns an arc.
   (o, i, n, _cells, _unit, t, _at, pick) => {
@@ -390,29 +424,12 @@ const STRUCTURES: Structure[] = [
     o.height = 0.45
     o.glow = on ? 1.9 : 0
   },
-  // Experience: a needle per job, on a carousel. The open one comes to the front and unfolds.
-  (o, i, n, _cells, _unit, t, at) => {
-    const k = i % JOBS
-    const s = shell("spire", Math.floor(n / JOBS))
-    const round = ((k - at) * Math.PI * 2) / JOBS
-    const up = smoothstep(Math.cos(round), 0.2, 0.95)
-    const index = Math.floor(i / JOBS)
-    const row = s.rows[Math.floor(index / s.count)]
-    const pulse = Math.max(0, Math.sin((row?.y ?? 0) * 0.2 - t * 0.7 + ((index % s.count) / s.count) * Math.PI * 2)) ** 3
-    const open = up * pulse
-    onShell(o, s, index, 1, t * 0.09 * (k % 2 ? -1 : 1), open * 0.9, open * 0.75)
-    o.pos.x += 13 + Math.sin(round) * 17
-    o.pos.y += -5 - (1 - up) * 5
-    o.pos.z += (Math.cos(round) - 1) * 18
-    o.height = Math.min(0.4, o.width * 0.5)
-    o.glow = open
-  },
   // Projects: a sheet of plates moving like cloth. The ones at the open project come forward.
   (o, i, _n, cells, unit, t, at) => {
     const u = unit * 1.4
     const x = cells[i].x * u
     const y = cells[i].y * u
-    const d = Math.hypot(x - lerp(5, 19, at / Math.max(1, projects.length - 1)), y - Math.cos(at * 2.2) * 8)
+    const d = Math.hypot(x - lerp(5, 19, at / PROJECT_STEPS), y - Math.cos(at * PROJECT_SWING) * 8)
     const near = 1 - smoothstep(d, 3.5, 6)
     const z = sheet(x, y, t)
     o.axis.set(z - sheet(x + 1, y, t), z - sheet(x, y + 1, t), 1).normalize()
@@ -447,9 +464,34 @@ const STRUCTURES: Structure[] = [
     o.height = 0.4
     o.glow = 0.5 + wave * 1.3 + thrown
   },
+  // The shooting range: a floor that curves up into a wall all the way round.
+  (o, i, _n, cells, unit, t) => {
+    const u = unit * 2.2
+    const x = cells[i].x * u
+    const z = cells[i].y * u
+    const d = Math.hypot(x, z)
+    const bend = Math.max(0, d - ARENA.flat) / ARENA.bend
+    const out = bend > 0 ? ARENA.flat + Math.sin(bend) * ARENA.bend : d
+    const squeeze = d > 0 ? out / d : 1
+    o.pos.set(x * squeeze, ARENA.floor + (1 - Math.cos(bend)) * ARENA.bend, z * squeeze)
+    o.axis.copy(UP)
+    o.along.copy(FORWARD)
+    if (bend > 0) {
+      edge.set(z / d, 0, -x / d)
+      o.axis.applyAxisAngle(edge, -bend)
+      o.along.applyAxisAngle(edge, -bend)
+    }
+    o.width = u * 0.985 * (1 + squeeze) * 0.5
+    o.height = 0.6
+    o.pos.addScaledVector(o.axis, -o.height / 2)
+    // A lit line where the floor ends, and a slow wave climbing the wall.
+    const line = 1 - smoothstep(Math.abs(d - ARENA.flat), u * 0.5, u * 0.9)
+    const climb = bend > 0 ? Math.max(0, Math.sin(bend * 5 - t * 0.6)) ** 6 : 0
+    o.glow = Math.max(line * 0.8, climb * 0.6)
+  },
 ]
 
-const opened = (w: World, chapter: number) => (chapter === 3 ? w.job : w.project)
+const opened = (w: World, chapter: number) => (CHAPTERS[chapter].id === "experience" ? w.job : w.project)
 
 const matrix = new Matrix4()
 const size = new Vector3()
@@ -553,6 +595,14 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
         STRUCTURES[ALERT](to, i, n, cells, unit, t, 0, null)
         burst = Math.max(burst, cross(p, smoothstep(w.alarm * 1.7 - p.delay * 0.7, 0, 1), t))
       }
+      if (w.range > 0) {
+        STRUCTURES[RANGE](to, i, n, cells, unit, t, 0, null)
+        burst = Math.max(burst, cross(p, smoothstep(w.range * 1.7 - p.delay * 0.7, 0, 1), t))
+      }
+      if (w.blast) {
+        const d = away.subVectors(p.pos, w.blast).length()
+        if (d < 5) p.vel.addScaledVector(from.axis, -(1 - d / 5) * 22)
+      }
 
       const damp = 2 * Math.sqrt(p.stiff) * 0.78 // slightly under critical: a hint of overshoot
       p.vel.x += ((from.pos.x - p.pos.x) * p.stiff - p.vel.x * damp) * dt
@@ -590,6 +640,7 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
       matrix.toArray(mesh.current!.instanceMatrix.array, i * 16)
       plate.attributes.plate.setZ(i, p.glow)
     }
+    w.blast = null
     mesh.current!.instanceMatrix.needsUpdate = true
     plate.attributes.plate.needsUpdate = true
   })
@@ -608,16 +659,16 @@ const shot = (): Shot => ({ pos: new Vector3(), look: new Vector3() })
 const SHOTS: ((o: Shot, sub: number, side: number) => void)[] = [
   (o, _s, side) => (o.pos.set(-4 * side, 17, 48), o.look.set(-11 * side, -8 * (1 - side), 0)),
   (o, s, side) => (o.pos.set(0, 0, 50 - s * 45), o.look.set(-7 * side, 0, -40 - s * 45)),
-  (o, s, side) => (o.pos.set(-6 * side + s * 8, 10 - s * 6, 60), o.look.set(-14 * side, -11 * (1 - side), 0)),
   (o, s, side) => {
     o.pos.set(-9 * side + 13 * (1 - side) + s * 5, 7 - s * 3, 50)
     o.look.set(1 * side + 13 * (1 - side), -1 - 8 * (1 - side), 0)
   },
+  (o, s, side) => (o.pos.set(-6 * side + s * 8, 10 - s * 6, 60), o.look.set(-14 * side, -11 * (1 - side), 0)),
   (o, s, side) => (o.pos.set(-16 * side + s * 10, -6 + s * 10, 46), o.look.set(-4 * side, -6 * (1 - side), 0)),
   (o) => (o.pos.set(0, 5, 50), o.look.set(0, -1, -40)),
   (o, _s, side) => (o.pos.set(-4 * side, 9, 48), o.look.set(-12 * side, -9 * (1 - side), 0)),
 ]
-const LIGHTS = [[-14, 22, -8], [4, 8, 30], [-18, 14, 10], [-22, 16, 14], [-26, 12, 9], [0, 12, -40], [-14, 22, 8]]
+const LIGHTS = [[-14, 22, -8], [4, 8, 30], [-22, 16, 14], [-18, 14, 10], [-26, 12, 9], [0, 12, -40], [-14, 22, 8]]
 
 /** The colors each change passes through: a hot one and a cold one. Sections themselves stay steel. */
 const HUES = [
@@ -633,6 +684,9 @@ const ALARM_GLOW = new Color().setRGB(1, 0.06, 0.03)
 const a = shot()
 const b = shot()
 const look = new Vector3()
+const sun = new Vector3()
+const CENTER = new Vector3(0, -4, 0)
+const OVERHEAD = new Vector3(14, 26, 12)
 const CALM = new Color(BACKGROUND)
 const haze = new Color()
 const ALARMED = new Color("#0a0203")
@@ -655,7 +709,10 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     const aspect = view.width / view.height
     const side = smoothstep(aspect, 0.8, 1.3)
     w.surge = Math.sin(w.change * Math.PI)
-    w.heat = smoothstep(w.surge, 0.4, 1)
+    w.range = clamp(w.range + ((w.armed ? 1 : -1) * dt) / ALARM_EASE, 0, 1)
+    w.heat = smoothstep(Math.max(w.surge, Math.sin(w.range * Math.PI)), 0.4, 1)
+    // The pointer belongs to the player in there.
+    if (w.range > 0) w.pointer.active = false
     const settle = 1 - Math.exp(-4 * dt)
     // Go round whichever way is shorter.
     w.job += (MathUtils.euclideanModulo(w.picks.job - w.job + JOBS / 2, JOBS) - JOBS / 2) * settle
@@ -698,7 +755,7 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     ;(scene.fog as Fog).color.copy(scene.background as Color)
     light.current!.color.lerpColors(DAY, EMBER, red)
     // The studio lights go down, so the plates are dark shapes edged in color.
-    light.current!.intensity = lerp(lerp(4.5, 0.5, w.heat), 2, red)
+    light.current!.intensity = lerp(lerp(lerp(4.5, 0.5, w.heat), 2, red), 2.4, smoothstep(w.range, 0.6, 1))
     scene.environmentIntensity = 1 - w.heat * 0.8
     lamp.current!.color.lerpColors(DAY, RED, red)
     now.current ??= { pos: a.pos.clone().add(look.set(0, 8, 26)), look: a.look.clone() }
@@ -716,18 +773,26 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     camera.lookAt(now.current.look)
     camera.rotateZ(s.roll)
 
-    const fov = (aspect < 1 ? 62 : 42) + w.surge * 16
-    camera.fov += (fov - camera.fov) * k
+    const inRange = smoothstep(w.range, 0.15, 0.95)
+    const fov = lerp((aspect < 1 ? 62 : 42) + w.surge * 16, player.fov, inRange)
+    camera.fov += (fov - camera.fov) * lerp(k, 1, inRange)
+    camera.position.lerp(player.pos, inRange)
+    camera.quaternion.slerp(player.turn, inRange)
     camera.updateProjectionMatrix()
     // Keep the light, and the area it casts shadows over, around what the camera is looking at.
     const l = light.current!
     look.subVectors(now.current.look, camera.position).setLength(46).add(camera.position)
+    look.lerp(CENTER, inRange) // the arena is lit from one place, wherever the player looks
     l.target.position.copy(look)
     l.target.updateMatrixWorld()
     // The passage has no light of its own, so one travels ahead of the camera.
     const inside = w.chapter === 1 ? 1 - w.change : w.chapter === 0 ? w.change : 0
     lamp.current!.intensity = inside * 1400
     lamp.current!.position.subVectors(now.current.look, camera.position).setLength(26).add(camera.position)
+    if (inRange > 0) {
+      lamp.current!.position.set(0, 13, 0)
+      lamp.current!.intensity = inRange * 800
+    }
     if (red > 0) {
       // A beacon sweeping round the sphere, and a jolt on every beat.
       const t = w.time
@@ -739,7 +804,19 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
       camera.position.y += noise.noise(0, t * 9, 0) * jolt * 1.4
       camera.rotateZ(noise.noise(0, 0, t * 7) * jolt * 0.05)
     }
-    l.position.set(lx[0], lx[1], lx[2]).setLength(60).add(look)
+    sun.set(lx[0], lx[1], lx[2]).lerp(OVERHEAD, inRange)
+    l.position.copy(sun).setLength(60).add(look)
+
+    // Keep the button for the shooting range over its plate.
+    const target = document.getElementById(TARGET)
+    if (target) {
+      target.hidden = w.chapter !== 0 || w.change > 0.05 || red > 0.05
+      camera.updateMatrixWorld()
+      const reach = (3 / camera.position.distanceTo(SPOT) / Math.tan((camera.fov * Math.PI) / 360)) * (view.height / 2)
+      look.copy(SPOT).project(camera)
+      target.style.width = target.style.height = `${Math.max(44, reach * 2)}px`
+      target.style.transform = `translate(${((look.x + 1) / 2) * view.width}px, ${((1 - look.y) / 2) * view.height}px) translate(-50%, -50%)`
+    }
   }, -1) // before the plates and flock, which read the camera
 
   return (
@@ -790,6 +867,8 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
   useFrame(({ camera }, delta) => {
     const dt = world.current.paused ? 0 : Math.min(delta, 1 / 30)
     const t = world.current.time
+    mesh.current!.visible = world.current.range < 0.9
+    if (!mesh.current!.visible) return
     const { pos, vel, next, cells } = sim
     const { chapter, surge, heat, pointer, alarm } = world.current
     paint.current!.color.copy(WHITE).lerp(tint.copy(HUES[chapter][1]).multiplyScalar(2.5), heat).lerp(RED, alarm)
@@ -916,8 +995,11 @@ function SlowCheck({ onSlow }: { onSlow: () => void }) {
 
 const NOTHING: Picks = { skill: null, job: 0, project: 0 }
 
-export default function JourneyScene({ lite, picks = NOTHING, alert = false, paused = false }: { lite: boolean; picks?: Picks; alert?: boolean; paused?: boolean }) {
-  const world = useWorld(picks, alert, paused)
+export default function JourneyScene({ lite, picks = NOTHING, alert = false, armed = false, paused = false }: { lite: boolean; picks?: Picks; alert?: boolean; armed?: boolean; paused?: boolean }) {
+  const world = useWorld(picks, alert, armed, paused)
+  /** Built on the first visit to the range, then kept. */
+  const [visited, setVisited] = useState(false)
+  if (armed && !visited) setVisited(true)
   /** Times this device has been caught falling behind. */
   const [slow, setSlow] = useState(0)
   const count = Math.round((lite ? 600 : 2400) * 0.6 ** Math.max(0, slow - 1))
@@ -967,6 +1049,7 @@ export default function JourneyScene({ lite, picks = NOTHING, alert = false, pau
       </Environment>
       <Director world={world} lite={lite} alert={alert} />
       <Plates rings={lite ? 11 : 18} world={world} />
+      {visited && <Range world={world} />}
       <Flock count={count} world={world} />
       {/* On devices that can't keep up: fewer pixels, then a thinner flock, then no camera effects. */}
       {slow < 3 && <Finish lite={lite} look={world} />}

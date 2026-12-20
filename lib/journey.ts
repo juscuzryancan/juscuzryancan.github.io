@@ -4,8 +4,8 @@
 export const CHAPTERS = [
   { id: "home", name: "Home", hold: 0.3 },
   { id: "about", name: "About", hold: 0.6 },
-  { id: "skills", name: "Skills", hold: 0.4 },
   { id: "experience", name: "Experience", hold: 0.4 },
+  { id: "skills", name: "Skills", hold: 0.4 },
   { id: "projects", name: "Projects", hold: 0.4 },
   { id: "contact", name: "Contact", hold: 0.2 },
 ] as const
@@ -47,6 +47,9 @@ export type Pick = { ring: number; item: number; count: number } | null
 
 /** What is open in each list. */
 export type Picks = { skill: Pick; job: number; project: number }
+
+/** Id of the button the scene keeps over the lit plate on the Home sphere. It opens the shooting range. */
+export const TARGET = "target"
 
 /** One beat of the 404 alarm, shared by the page's flashing and the scene. */
 export const ALARM_SECONDS = 1.25

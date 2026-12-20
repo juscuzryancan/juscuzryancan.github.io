@@ -11,7 +11,7 @@ import type { Picks } from "@/lib/journey"
 
 const JourneyScene = dynamic(() => import("@/components/journey-scene"), { ssr: false })
 
-type Scene = { picks?: Picks; alert?: boolean }
+type Scene = { picks?: Picks; alert?: boolean; armed?: boolean }
 const Motion = createContext({ paused: false, toggle: () => {} })
 
 /** Anything that keeps moving by itself needs a way to stop it (WCAG 2.2.2). */
@@ -28,9 +28,10 @@ export function PauseButton({ className }: { className?: string }) {
 
 const SetScene = createContext<(scene: Scene) => void>(() => {})
 
-export function useScene(alert: boolean, picks?: Picks) {
+/** `armed` turns the scene into the shooting range. */
+export function useScene(alert: boolean, picks?: Picks, armed = false) {
   const set = useContext(SetScene)
-  useEffect(() => set({ alert, picks }), [set, alert, picks])
+  useEffect(() => set({ alert, picks, armed }), [set, alert, picks, armed])
 }
 
 function FallBackToBasic() {
@@ -62,7 +63,7 @@ export function SceneHost({ children }: { children: React.ReactNode }) {
       {enabled && scene && (
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-lvh" style={{ background: scene.alert ? "#0a0203" : "#0a0c0d" }}>
           <ErrorBoundary fallback={<FallBackToBasic />}>
-            <JourneyScene lite={tier === "lite"} picks={scene.picks} alert={scene.alert} paused={paused} />
+            <JourneyScene lite={tier === "lite"} picks={scene.picks} alert={scene.alert} armed={scene.armed} paused={paused} />
           </ErrorBoundary>
         </div>
       )}

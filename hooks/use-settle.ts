@@ -18,7 +18,7 @@ export function useSettle() {
     let down = true
     let height = screenHeight()
     let wheeled = 0
-    const lenis = new Lenis({ autoRaf: true, lerp: 0.12 })
+    const lenis = new Lenis({ autoRaf: true, lerp: 0.12, allowNestedScroll: true })
 
     const stop = () => {
       cancelAnimationFrame(frame)

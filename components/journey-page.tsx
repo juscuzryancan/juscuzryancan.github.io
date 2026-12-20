@@ -3,12 +3,16 @@
 // 3D mode: one structure that rebuilds itself for each section of the page.
 
 import { useEffect, useRef, useState } from "react"
+import dynamic from "next/dynamic"
 import { PauseButton, useScene } from "@/components/scene-host"
 import { DIM, LINK, Title as Heading } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
-import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
-import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TRANSITION } from "@/lib/journey"
+import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, type Place, projects, skills, usedIn } from "@/lib/content"
+import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TARGET, TRANSITION } from "@/lib/journey"
+import { canPlay, range, takeMouse } from "@/lib/range"
 import { cn } from "@/lib/utils"
+
+const ShootingRange = dynamic(() => import("@/components/shooting-range"), { ssr: false })
 
 /** A heading whose letters rise into place one after another as its section arrives (--shown, 0 to 1). */
 function Title({ children }: { children: string }) {
@@ -69,8 +73,8 @@ function About() {
         </Focus>
         {EARLIER_ABOUTS.map((about, i) => (
           <Focus key={about.year} open={at === i + 1} onOpen={() => setAt(i + 1)} title={about.year} aside="From an earlier version of this site">
-            {/* Long ones scroll by themselves on short screens; Lenis leaves the wheel alone here. */}
-            <div data-lenis-prevent tabIndex={0} role="region" aria-label={`About, ${about.year}`} className="mt-3 max-h-[calc(100svh-26rem)] md:max-h-[calc(100svh-31rem)] min-h-24 overflow-y-auto pr-3">
+            {/* Long ones scroll by themselves on short screens. */}
+            <div tabIndex={0} role="region" aria-label={`About, ${about.year}`} className="mt-3 max-h-[calc(100svh-26rem)] md:max-h-[calc(100svh-31rem)] min-h-24 overflow-y-auto pr-3">
               <p className="text-sm leading-relaxed">{about.text}</p>
             </div>
           </Focus>
@@ -96,11 +100,32 @@ function Experience({ at, onOpen }: ListProps) {
   )
 }
 
+/** However many projects there are, the list fits the screen and scrolls by itself. */
 function Projects({ at, onOpen }: ListProps) {
+  const list = useRef<HTMLUListElement>(null)
+  const first = useRef(true)
+
+  // Once the picked project has unfolded, bring all of it into the list's view. The page stays put.
+  useEffect(() => {
+    if (first.current) return void (first.current = false)
+    const timer = setTimeout(() => {
+      const box = list.current!
+      const item = box.children[at].getBoundingClientRect()
+      const { top, bottom } = box.getBoundingClientRect()
+      const above = item.top - top
+      const below = item.bottom - bottom + 32 // Clear of the faded edge.
+      if (above < 0 || below > 0) box.scrollBy({ top: above < 0 ? above : Math.min(above, below), behavior: "smooth" })
+    }, 520)
+    return () => clearTimeout(timer)
+  }, [at])
+
   return (
     <>
       <Title>Projects</Title>
-      <ul>
+      <ul
+        ref={list}
+        className="relative max-h-[calc(100svh-11rem)] overflow-y-auto pb-8 pr-3 [mask-image:linear-gradient(to_top,transparent,black_2rem)] [scrollbar-color:#6b736a_transparent] [scrollbar-width:thin] md:max-h-[calc(100svh-16rem)]"
+      >
         {projects.map((p, i) => (
           <Focus key={p.id} long open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
             <p className="pt-3 leading-relaxed">{p.description}</p>
@@ -115,20 +140,9 @@ function Projects({ at, onOpen }: ListProps) {
   )
 }
 
-/** The jobs and projects that list a skill. "JavaScript/TypeScript" matches either half, "React" matches "React.js". */
-function usedIn(skill: string) {
-  const plain = (name: string) => name.toLowerCase().replace(/\.js$/, "")
-  const names = skill.split("/").map(plain)
-  const lists = (items: string[]) => items.some((item) => names.includes(plain(item)))
-  return [
-    ...experiences.filter((job) => lists(job.skills)).map((job) => job.company),
-    ...projects.filter((p) => lists(p.technologies)).map((p) => p.title),
-  ]
-}
-
-function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void }) {
+function Skills({ picked, onPick, onVisit }: { picked: Pick; onPick: (pick: Pick) => void; onVisit: (place: Place, byKeyboard: boolean) => void }) {
   const name = picked && skills[picked.ring].items[picked.item]
-  const places = name ? usedIn(name) : []
+  const { places, more } = name ? usedIn(name) : { places: [], more: 0 }
   return (
     <>
       <Title>Skills</Title>
@@ -154,9 +168,27 @@ function Skills({ picked, onPick }: { picked: Pick; onPick: (pick: Pick) => void
           </div>
         ))}
       </dl>
-      <p aria-live="polite" className={cn("mt-6 min-h-12 text-sm leading-relaxed", DIM)}>
-        {places.length > 0 && `${name}: used in ${places.join(", ").replace("This website", "this website")}`}
-      </p>
+      <div aria-live="polite" className={cn("mt-6 min-h-20 text-sm leading-relaxed", DIM)}>
+        {places.length > 0 ? (
+          <>
+            <p>Where I used {name}:</p>
+            <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-[#dfe3da]">
+              {places.map((place) => (
+                <li key={place.name}>
+                  {place.href.startsWith("#") ? (
+                    <button type="button" className={LINK} onClick={(e) => onVisit(place, e.detail === 0)}>{place.name}</button>
+                  ) : (
+                    <a className={LINK} href={place.href} target="_blank" rel="noopener noreferrer">{place.name}</a>
+                  )}
+                </li>
+              ))}
+              {more > 0 && <li className={DIM}>and {more} more</li>}
+            </ul>
+          </>
+        ) : (
+          <p>Pick a skill to see where I used it.</p>
+        )}
+      </div>
     </>
   )
 }
@@ -165,8 +197,16 @@ export default function JourneyPage() {
   useSettle()
   const [chapter, setChapter] = useState(0)
   const [menu, setMenu] = useState(false)
+  const [armed, setArmed] = useState(false)
+  const [playable, setPlayable] = useState(false)
   const [picks, setPicks] = useState<Picks>({ skill: null, job: 0, project: 0 })
-  useScene(false, picks)
+  useScene(false, picks, armed)
+  useEffect(() => {
+    const check = () => setPlayable((range.available = canPlay()))
+    check()
+    window.addEventListener("resize", check)
+    return () => window.removeEventListener("resize", check)
+  }, [])
   const pick = (change: Partial<Picks>) => setPicks((p) => ({ ...p, ...change }))
   const panels = useRef<(HTMLDivElement | null)[]>([])
   const backing = useRef<HTMLDivElement>(null)
@@ -214,14 +254,23 @@ export default function JourneyPage() {
     if (panels.current[i]?.style.opacity !== "1") goTo(STARTS[i] + 0.02, "instant")
   }
 
+  // From a skill to the job or project that used it, opened.
+  const visit = ({ job, project }: Place, byKeyboard: boolean) => {
+    const id = job !== undefined ? "experience" : "projects"
+    pick(job !== undefined ? { job } : { project })
+    // Keyboard focus has to move along, and takes the page with it.
+    if (byKeyboard) document.querySelectorAll<HTMLElement>(`#${id} button[aria-expanded]`)[job ?? project ?? 0]?.focus({ preventScroll: true })
+    else goTo(STARTS[CHAPTERS.findIndex((c) => c.id === id)] + 0.02, "smooth")
+  }
+
   const content = [
     <>
       <h1 className="text-4xl font-medium tracking-tight md:text-6xl">Ryan Riley Puzon</h1>
       <p className={cn("mt-3 text-lg", DIM)}>{HEADLINE}</p>
     </>,
     <About />,
-    <Skills picked={picks.skill} onPick={(skill) => pick({ skill })} />,
     <Experience at={picks.job} onOpen={(job) => pick({ job })} />,
+    <Skills picked={picks.skill} onPick={(skill) => pick({ skill })} onVisit={visit} />,
     <Projects at={picks.project} onOpen={(project) => pick({ project })} />,
     <>
       <Title>Contact</Title>
@@ -235,12 +284,12 @@ export default function JourneyPage() {
   return (
     <div className="appear relative text-[#dfe3da]">
       <style>{"html{scroll-behavior:auto}@keyframes appear{from{opacity:0}}.appear{animation:appear 1.2s ease-out}"}</style>
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-lvh">
+      <div aria-hidden className={cn("pointer-events-none fixed inset-x-0 top-0 h-lvh transition-opacity duration-300", armed && "opacity-0")}>
         {/* Backing for the text, on the left or along the bottom on phones. */}
         <div ref={backing} className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-50% md:bg-gradient-to-r md:from-[#0a0c0d]/90 md:via-[#0a0c0d]/40 md:to-60%" />
       </div>
 
-      <nav aria-label="Sections" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} className="fixed inset-x-0 top-0 z-20 text-sm">
+      <nav aria-label="Sections" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} className={cn("fixed inset-x-0 top-0 z-20 text-sm transition-opacity duration-300", armed && "opacity-0")}>
         <div className="flex items-center justify-between gap-6 bg-[#0a0c0d]/90 px-5 md:bg-transparent md:bg-gradient-to-b md:from-[#0a0c0d] md:via-[#0a0c0d]/90 md:via-60% md:to-transparent md:px-14 md:pb-8 md:pt-4">
           <button
             type="button"
@@ -287,7 +336,7 @@ export default function JourneyPage() {
         </div>
       </nav>
 
-      <main id="journey">
+      <main id="journey" className={cn("transition-opacity duration-300", armed && "opacity-0")}>
       {CHAPTERS.map((c, i) => (
         <section
           key={c.id}
@@ -306,9 +355,24 @@ export default function JourneyPage() {
               {content[i]}
             </div>
           </div>
+          {/* The scene moves this over the lit plate, and hides it whenever the plate is out of view. */}
+          {i === 0 && playable && (
+            <button
+              id={TARGET}
+              type="button"
+              hidden
+              aria-label="A lit plate: enter the shooting range. Needs a mouse and keyboard."
+              onClick={() => {
+                takeMouse().catch(() => {}) // the range then opens on its menu
+                setArmed(true)
+              }}
+              className="fixed left-0 top-0 z-10 cursor-crosshair rounded-full"
+            />
+          )}
         </section>
       ))}
       </main>
+      {armed && <ShootingRange onClose={() => setArmed(false)} />}
     </div>
   )
 }

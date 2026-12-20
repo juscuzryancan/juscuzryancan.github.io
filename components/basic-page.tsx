@@ -3,7 +3,7 @@
 
 import Image from "next/image"
 import { DIM, LINK, Title } from "@/components/steel"
-import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
+import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, jobAnchor, LINKEDIN, projectAnchor, projects, skills, usedIn } from "@/lib/content"
 import { CHAPTERS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -62,23 +62,10 @@ export default function BasicPage() {
           </div>
         </Section>
 
-        <Section id="skills" title="Skills">
-          <dl className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
-            {skills.map((c) => (
-              <div key={c.name}>
-                <dt className={cn("mb-2 text-sm", DIM)}>{c.name}</dt>
-                {c.items.map((s) => (
-                  <dd key={s} className="leading-loose">{s}</dd>
-                ))}
-              </div>
-            ))}
-          </dl>
-        </Section>
-
         <Section id="experience" title="Experience">
           <ul className="space-y-14">
             {experiences.map((job) => (
-              <li key={job.id} className="border-l border-[#d9a441] pl-5">
+              <li key={job.id} id={jobAnchor(job.id)} className="scroll-mt-20 border-l border-[#d9a441] pl-5">
                 <h3 className="text-xl font-medium">{job.company}</h3>
                 <p className={cn("text-sm", DIM)}>{[job.title, job.period, job.location].filter(Boolean).join(", ")}</p>
                 <p className="pt-4 leading-relaxed">{job.description}</p>
@@ -88,15 +75,44 @@ export default function BasicPage() {
           </ul>
         </Section>
 
+        <Section id="skills" title="Skills">
+          <dl className="grid gap-x-12 gap-y-10 sm:grid-cols-2">
+            {skills.map((c) => (
+              <div key={c.name}>
+                <dt className={cn("mb-2 text-sm", DIM)}>{c.name}</dt>
+                {c.items.map((s) => {
+                  const { places, more } = usedIn(s)
+                  return (
+                    <dd key={s} className="pb-3 leading-relaxed">
+                      {s}
+                      <span className="sr-only">, used in: </span>
+                      <span className={cn("flex flex-wrap gap-x-4 gap-y-1 text-sm", DIM)}>
+                        {places.map((place) =>
+                          place.href.startsWith("#") ? (
+                            <a key={place.name} className={LINK} href={place.href}>{place.name}</a>
+                          ) : (
+                            <External key={place.name} href={place.href}>{place.name}</External>
+                          ),
+                        )}
+                        {more > 0 && <span>and {more} more</span>}
+                      </span>
+                    </dd>
+                  )
+                })}
+              </div>
+            ))}
+          </dl>
+        </Section>
+
         <Section id="projects" title="Projects">
-          <ul className="space-y-14">
+          <ul className="grid gap-x-8 gap-y-14 sm:grid-cols-2">
             {projects.map((p) => (
-              <li key={p.id} className="border-l border-[#d9a441] pl-5">
+              <li key={p.id} id={projectAnchor(p.id)} className="scroll-mt-20 border-l border-[#d9a441] pl-5">
                 <h3 className="text-xl font-medium">{p.title}</h3>
                 <p className={cn("text-sm", DIM)}>{p.technologies.join(", ")}</p>
                 <p className="pt-4 leading-relaxed">{p.description}</p>
                 {p.imageUrl && (
-                  <Image src={p.imageUrl} alt={`Screenshot of ${p.title}`} width={1200} height={675} className="still mt-5 h-auto w-full border border-[#23282a]" />
+                  <Image src={p.imageUrl} alt={`Screenshot of ${p.title}`} width={1200} height={675} className="still mt-5 aspect-video w-full border border-[#23282a] object-cover object-top" />
                 )}
                 <p className="flex gap-6 pt-4">
                   {p.demoUrl && <External href={p.demoUrl}>Live demo<span className="sr-only"> of {p.title}</span></External>}
