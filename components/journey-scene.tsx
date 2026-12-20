@@ -31,7 +31,7 @@ import {
 } from "three"
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js"
 import { Finish } from "@/components/journey-finish"
-import { experiences } from "@/lib/content"
+import { experiences, projects } from "@/lib/content"
 import { ALARM_SECONDS, locate, type Pick, type Picks, screenHeight } from "@/lib/journey"
 
 const BACKGROUND = "#0a0c0d"
@@ -412,7 +412,7 @@ const STRUCTURES: Structure[] = [
     const u = unit * 1.4
     const x = cells[i].x * u
     const y = cells[i].y * u
-    const d = Math.hypot(x - lerp(5, 19, at / 2), y - Math.cos(at * 2.2) * 8)
+    const d = Math.hypot(x - lerp(5, 19, at / Math.max(1, projects.length - 1)), y - Math.cos(at * 2.2) * 8)
     const near = 1 - smoothstep(d, 3.5, 6)
     const z = sheet(x, y, t)
     o.axis.set(z - sheet(x + 1, y, t), z - sheet(x, y + 1, t), 1).normalize()

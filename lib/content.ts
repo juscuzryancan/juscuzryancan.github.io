@@ -68,6 +68,42 @@ export const projects = [
     demoUrl: "https://virtual-trader-44d67a97b643.herokuapp.com/",
     githubUrl: "https://github.com/juscuzryancan/virtual-velocity",
   },
+  {
+    id: 2,
+    title: "Fitness Tracker",
+    description: "A full stack website for sharing workouts",
+    technologies: ["React"],
+    imageUrl: "/fitness-tracker.webp",
+    demoUrl: "https://lit-tor-21021-b8c9417056cb.herokuapp.com/",
+    githubUrl: "https://github.com/juscuzryancan/FitnessTrac.kr",
+  },
+  {
+    id: 3,
+    title: "Stranger's Things",
+    description: "A Craigslist clone",
+    technologies: ["React"],
+    imageUrl: "/strangers-things.webp",
+    demoUrl: "https://kind-mahavira-29ba42.netlify.app/",
+    githubUrl: "https://github.com/juscuzryancan/strangers-react",
+  },
+  {
+    id: 4,
+    title: "Minesweeper",
+    description: "A JavaScript clone of Minesweeper",
+    technologies: ["JavaScript", "HTML", "CSS"],
+    imageUrl: "/minesweeper.webp",
+    demoUrl: "https://flamboyant-liskov-0c5218.netlify.app/minesweeper/",
+    githubUrl: "",
+  },
+  {
+    id: 5,
+    title: "Snake",
+    description: "The classic snake game",
+    technologies: ["JavaScript", "HTML", "CSS"],
+    imageUrl: "",
+    demoUrl: "https://suspicious-boyd-f07649.netlify.app/",
+    githubUrl: "https://github.com/juscuzryancan/arcade",
+  },
 ]
 
 /** Four groups: the 3D scene draws a ring for each. */
@@ -81,5 +117,16 @@ export const skills = [
 export const HEADLINE = "Software Engineer working on AI agents"
 export const ABOUT =
   "I'm a software engineer building AI agents at Guidewire. I like problems that start out vague and end as something people can use. Before this, I spent two years at Walmart, helping move Sam's Club off Adobe Analytics and onto an in-house tagging system."
+/** The About text from earlier versions of the site, as it was written then. */
+export const EARLIER_ABOUTS = [
+  {
+    year: "2025",
+    text: "I will, therefore I am. I'm an innovative Software Engineer with expertise in Full Stack Development.",
+  },
+  {
+    year: "2023",
+    text: "I'm a software engineer harnessing the world's power for its biggest problems. I learned fullstack web development within my bootcamp career where we used React, Express, Node, and PostgreSQL to create web applications. I have worked as a Software Engineer at Zaghop LLC to create a CRM application with React, Node, and AWS. As a child, I had many interests within gaming and I found a growing eager to find out how would I be able to create a game myself. From then on, I found myself trailing this thing called programming. Through my educational career, I found a never ending love to logical problems and of course mathematics which helped me fully decide on pursuing computer science. Now, I want to be able to put my skills to the test and satisfy my everlasting need to know more about how systems within the industry work and the small cogs and gears that make them work. In the future, I'd hope to teach everyone else my knowledge and help them within the path of becoming a developer themself.",
+  },
+]
 export const GITHUB = "https://github.com/juscuzryancan"
 export const LINKEDIN = "https://www.linkedin.com/in/ryanrileypuzon"

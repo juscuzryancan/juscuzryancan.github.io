@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react"
 import { PauseButton, useScene } from "@/components/scene-host"
 import { DIM, LINK, Title as Heading } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
-import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
+import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
 import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TRANSITION } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -30,8 +30,8 @@ function Title({ children }: { children: string }) {
   )
 }
 
-/** A list item; one is open at a time. */
-function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
+/** A list item; one is open at a time. In a long list, phones show `aside` only on the open one. */
+function Focus({ open, onOpen, title, aside, long, children }: { long?: boolean; open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
   return (
     <li className={cn("border-l py-2 pl-5 md:py-3 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
       <button
@@ -41,7 +41,7 @@ function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen
         className={cn("block w-full text-left transition-colors duration-300 hover:text-[#d9a441]", !open && "text-[#b4bab0]")}
       >
         <span className="block text-xl font-medium">{title}</span>
-        <span className={cn("block text-sm", DIM)}>{aside}</span>
+        <span className={cn("block text-sm", DIM, long && !open && "max-md:hidden")}>{aside}</span>
       </button>
       <div
         className={cn("grid transition-[grid-template-rows,opacity] duration-500", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
@@ -56,6 +56,29 @@ function Focus({ open, onOpen, title, aside, children }: { open: boolean; onOpen
 const goTo = (screens: number, behavior: ScrollBehavior) => window.scrollTo({ top: screens * screenHeight(), behavior })
 
 type ListProps = { at: number; onOpen: (item: number) => void }
+
+/** The current text, with the ones from earlier versions of the site folded below it. */
+function About() {
+  const [at, setAt] = useState(0)
+  return (
+    <>
+      <Title>About</Title>
+      <ul>
+        <Focus open={at === 0} onOpen={() => setAt(0)} title="Now" aside="Bay Area, CA">
+          <p className="pt-3 leading-relaxed md:text-lg md:leading-relaxed">{ABOUT}</p>
+        </Focus>
+        {EARLIER_ABOUTS.map((about, i) => (
+          <Focus key={about.year} open={at === i + 1} onOpen={() => setAt(i + 1)} title={about.year} aside="From an earlier version of this site">
+            {/* Long ones scroll by themselves on short screens; Lenis leaves the wheel alone here. */}
+            <div data-lenis-prevent tabIndex={0} role="region" aria-label={`About, ${about.year}`} className="mt-3 max-h-[calc(100svh-26rem)] md:max-h-[calc(100svh-31rem)] min-h-24 overflow-y-auto pr-3">
+              <p className="text-sm leading-relaxed">{about.text}</p>
+            </div>
+          </Focus>
+        ))}
+      </ul>
+    </>
+  )
+}
 
 function Experience({ at, onOpen }: ListProps) {
   return (
@@ -79,11 +102,11 @@ function Projects({ at, onOpen }: ListProps) {
       <Title>Projects</Title>
       <ul>
         {projects.map((p, i) => (
-          <Focus key={p.id} open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
+          <Focus key={p.id} long open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
             <p className="pt-3 leading-relaxed">{p.description}</p>
             <p className="flex gap-6 pt-3">
               {p.demoUrl && <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo<span className="sr-only"> of {p.title}</span></a>}
-              <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code<span className="sr-only"> for {p.title}</span></a>
+              {p.githubUrl && <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code<span className="sr-only"> for {p.title}</span></a>}
             </p>
           </Focus>
         ))}
@@ -196,10 +219,7 @@ export default function JourneyPage() {
       <h1 className="text-4xl font-medium tracking-tight md:text-6xl">Ryan Riley Puzon</h1>
       <p className={cn("mt-3 text-lg", DIM)}>{HEADLINE}</p>
     </>,
-    <>
-      <Title>About</Title>
-      <p className="text-xl leading-relaxed">{ABOUT}</p>
-    </>,
+    <About />,
     <Skills picked={picks.skill} onPick={(skill) => pick({ skill })} />,
     <Experience at={picks.job} onOpen={(job) => pick({ job })} />,
     <Projects at={picks.project} onOpen={(project) => pick({ project })} />,
@@ -281,7 +301,7 @@ export default function JourneyPage() {
             <div ref={(el) => void (panels.current[i] = el)} className={cn(
                 "w-full max-w-md",
                 // The tallest lists reach above the page's backing on phones, so they bring their own.
-                ["skills", "experience"].includes(c.id) && "max-md:bg-[#0a0c0d]/85 max-md:shadow-[0_0_20px_20px_rgba(10,12,13,0.85)]",
+                ["about", "skills", "experience", "projects"].includes(c.id) && "max-md:bg-[#0a0c0d]/85 max-md:shadow-[0_0_20px_20px_rgba(10,12,13,0.85)]",
               )}>
               {content[i]}
             </div>

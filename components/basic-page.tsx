@@ -3,7 +3,7 @@
 
 import Image from "next/image"
 import { DIM, LINK, Title } from "@/components/steel"
-import { ABOUT, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
+import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, projects, skills } from "@/lib/content"
 import { CHAPTERS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
 
@@ -52,6 +52,12 @@ export default function BasicPage() {
             <div>
               <p className="text-xl leading-relaxed">{ABOUT}</p>
               <p className={cn("mt-4", DIM)}>Bay Area, CA</p>
+              {EARLIER_ABOUTS.map((about) => (
+                <details key={about.year} className="mt-6 border-l border-[#6b736a] pl-5">
+                  <summary className="cursor-pointer transition-colors hover:text-[#d9a441]">{about.year}, from an earlier version of this site</summary>
+                  <p className="pt-3 leading-relaxed">{about.text}</p>
+                </details>
+              ))}
             </div>
           </div>
         </Section>
@@ -94,7 +100,7 @@ export default function BasicPage() {
                 )}
                 <p className="flex gap-6 pt-4">
                   {p.demoUrl && <External href={p.demoUrl}>Live demo<span className="sr-only"> of {p.title}</span></External>}
-                  <External href={p.githubUrl}>Code<span className="sr-only"> for {p.title}</span></External>
+                  {p.githubUrl && <External href={p.githubUrl}>Code<span className="sr-only"> for {p.title}</span></External>}
                 </p>
               </li>
             ))}
