@@ -2,11 +2,13 @@
   "name": "my-v0-project",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/build-text.mjs",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "text": "node scripts/build-text.mjs public/text"
   },
   "dependencies": {
     "@radix-ui/react-progress": "^1.1.2",
@@ -31,5 +33,8 @@
     "postcss": "^8",
     "tailwindcss": "^3.4.17",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.22"
   }
 }

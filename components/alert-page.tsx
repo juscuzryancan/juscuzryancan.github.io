@@ -5,7 +5,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { PauseButton, useScene } from "@/components/scene-host"
+import { useScene } from "@/components/scene-host"
 import { useThreeD } from "@/components/three-d-provider"
 import { ALARM_SECONDS } from "@/lib/journey"
 import { cn } from "@/lib/utils"
@@ -24,7 +24,6 @@ const CSS = `
 .alarm { animation: alarm ${ALARM_SECONDS}s ease-out infinite }
 .tape { animation: tape 40s linear infinite }
 .tear { animation: tear ${ALARM_SECONDS * 2}s steps(1) infinite }
-html.paused :is(.alarm, .tape, .tear) { animation-play-state: paused }
 @media (prefers-reduced-motion: reduce) { .alarm, .tape, .tear { animation: none } .alarm { opacity: .5 } }
 `
 
@@ -75,7 +74,6 @@ export default function AlertPage() {
       <Tape className={cn("top-0 transition-transform duration-500 ease-in", leaving && "-translate-y-full")} />
       <Tape className={cn("bottom-0 transition-transform duration-500 ease-in", leaving && "translate-y-full")} reverse />
 
-      <PauseButton className="absolute bottom-12 right-5 z-10 bg-[#0a0203] px-3 py-2 text-sm hover:underline md:right-14" />
       <div className={cn("absolute inset-0 flex flex-col justify-end p-5 pb-28 transition-opacity duration-500 md:justify-center md:p-14", leaving && "opacity-0")}>
         <p className="flex items-center gap-3 text-lg font-medium text-[#ff8a7d]">
           <span aria-hidden className="alarm h-3 w-3 bg-[#ff2a1a]" />

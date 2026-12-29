@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://juscuzryancan.github.io/sitemap.xml
+Sitemap: https://juscuzryancan.github.io/text/sitemap.xml

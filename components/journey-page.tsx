@@ -4,12 +4,13 @@
 
 import { useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
-import { PauseButton, useScene } from "@/components/scene-host"
+import { useScene } from "@/components/scene-host"
 import { DIM, LINK, Title as Heading } from "@/components/steel"
 import { useSettle } from "@/hooks/use-settle"
 import { ABOUT, EARLIER_ABOUTS, experiences, GITHUB, HEADLINE, LINKEDIN, type Place, projects, skills, usedIn } from "@/lib/content"
-import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TARGET, TRANSITION } from "@/lib/journey"
+import { CHAPTERS, locate, type Pick, type Picks, screenHeight, STARTS, TARGET } from "@/lib/journey"
 import { canPlay, range, takeMouse } from "@/lib/range"
+import { NAMES } from "@/lib/equations"
 import { cn } from "@/lib/utils"
 
 const ShootingRange = dynamic(() => import("@/components/shooting-range"), { ssr: false })
@@ -37,7 +38,7 @@ function Title({ children }: { children: string }) {
 /** A list item; one is open at a time. In a long list, phones show `aside` only on the open one. */
 function Focus({ open, onOpen, title, aside, long, children }: { long?: boolean; open: boolean; onOpen: () => void; title: string; aside: string; children: React.ReactNode }) {
   return (
-    <li className={cn("border-l py-2 pl-5 md:py-3 transition-colors duration-500", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
+    <li className={cn("border-l py-2 pl-5 md:py-3 transition-colors duration-500", "[@media(max-height:52em)]:!py-1.5", open ? "border-[#d9a441]" : "border-[#6b736a]")}>
       <button
         type="button"
         aria-expanded={open}
@@ -45,7 +46,7 @@ function Focus({ open, onOpen, title, aside, long, children }: { long?: boolean;
         className={cn("block w-full text-left transition-colors duration-300 hover:text-[#d9a441]", !open && "text-[#b4bab0]")}
       >
         <span className="block text-xl font-medium">{title}</span>
-        <span className={cn("block text-sm", DIM, long && !open && "max-md:hidden")}>{aside}</span>
+        <span className={cn("block text-sm", DIM, long && !open && "max-md:hidden [@media(max-height:52em)]:hidden")}>{aside}</span>
       </button>
       <div
         className={cn("grid transition-[grid-template-rows,opacity] duration-500", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
@@ -69,12 +70,12 @@ function About() {
       <Title>About</Title>
       <ul>
         <Focus open={at === 0} onOpen={() => setAt(0)} title="Now" aside="Bay Area, CA">
-          <p className="pt-3 leading-relaxed md:text-lg md:leading-relaxed">{ABOUT}</p>
+          <p className="pt-3 leading-relaxed md:text-lg md:leading-relaxed [@media(max-height:52em)]:pt-2 [@media(max-height:52em)]:!text-base">{ABOUT}</p>
         </Focus>
         {EARLIER_ABOUTS.map((about, i) => (
           <Focus key={about.year} open={at === i + 1} onOpen={() => setAt(i + 1)} title={about.year} aside="From an earlier version of this site">
             {/* Long ones scroll by themselves on short screens. */}
-            <div tabIndex={0} role="region" aria-label={`About, ${about.year}`} className="mt-3 max-h-[calc(100svh-26rem)] md:max-h-[calc(100svh-31rem)] min-h-24 overflow-y-auto pr-3">
+            <div tabIndex={0} role="region" aria-label={`About, ${about.year}`} className="mt-3 max-h-[calc(100svh-26rem)] md:max-h-[calc(100svh-31rem)] md:[@media(max-height:52em)]:max-h-[calc(100svh-23rem)] min-h-24 overflow-y-auto pr-3 [scrollbar-color:#6b736a_transparent] [scrollbar-width:thin]">
               <p className="text-sm leading-relaxed">{about.text}</p>
             </div>
           </Focus>
@@ -91,7 +92,7 @@ function Experience({ at, onOpen }: ListProps) {
       <ul>
         {experiences.map((job, i) => (
           <Focus key={job.id} open={at === i} onOpen={() => onOpen(i)} title={job.company} aside={`${job.title}, ${job.period}`}>
-            <p className="pt-3 leading-relaxed">{job.description}</p>
+            <p className="pt-3 leading-relaxed [@media(max-height:52em)]:pt-2 [@media(max-height:52em)]:text-sm">{job.description}</p>
             {job.skills.length > 0 && <p className={cn("hidden pt-2 text-sm leading-relaxed md:block", DIM)}>{job.skills.join(", ")}</p>}
           </Focus>
         ))}
@@ -124,11 +125,11 @@ function Projects({ at, onOpen }: ListProps) {
       <Title>Projects</Title>
       <ul
         ref={list}
-        className="relative max-h-[calc(100svh-11rem)] overflow-y-auto pb-8 pr-3 [mask-image:linear-gradient(to_top,transparent,black_2rem)] [scrollbar-color:#6b736a_transparent] [scrollbar-width:thin] md:max-h-[calc(100svh-16rem)]"
+        className="relative max-h-[calc(100svh-11rem)] overflow-y-auto pb-8 pr-3 [mask-image:linear-gradient(to_top,transparent,black_2rem)] [scrollbar-color:#6b736a_transparent] [scrollbar-width:thin] md:max-h-[calc(100svh-16rem)] md:[@media(max-height:52em)]:max-h-[calc(100svh-9rem)]"
       >
         {projects.map((p, i) => (
           <Focus key={p.id} long open={at === i} onOpen={() => onOpen(i)} title={p.title} aside={p.technologies.join(", ")}>
-            <p className="pt-3 leading-relaxed">{p.description}</p>
+            <p className="pt-3 leading-relaxed [@media(max-height:52em)]:pt-2 [@media(max-height:52em)]:text-sm">{p.description}</p>
             <p className="flex gap-6 pt-3">
               {p.demoUrl && <a className={LINK} href={p.demoUrl} target="_blank" rel="noopener noreferrer">Live demo<span className="sr-only"> of {p.title}</span></a>}
               {p.githubUrl && <a className={LINK} href={p.githubUrl} target="_blank" rel="noopener noreferrer">Code<span className="sr-only"> for {p.title}</span></a>}
@@ -209,6 +210,7 @@ export default function JourneyPage() {
   }, [])
   const pick = (change: Partial<Picks>) => setPicks((p) => ({ ...p, ...change }))
   const panels = useRef<(HTMLDivElement | null)[]>([])
+  const label = useRef<HTMLParagraphElement>(null)
   const backing = useRef<HTMLDivElement>(null)
 
   // Links such as /#projects.
@@ -239,6 +241,8 @@ export default function JourneyPage() {
       })
       // Ahead of the text on the way in, and behind it on the way out.
       backing.current!.style.opacity = String(Math.min(1, most * 2.5))
+      // The name stays up through the zoom.
+      label.current!.style.opacity = String(here.dive > 0 && here.change === 0 ? 1 : most)
     }
     update()
     window.addEventListener("scroll", update, { passive: true })
@@ -286,8 +290,12 @@ export default function JourneyPage() {
       <style>{"html{scroll-behavior:auto}@keyframes appear{from{opacity:0}}.appear{animation:appear 1.2s ease-out}"}</style>
       <div aria-hidden className={cn("pointer-events-none fixed inset-x-0 top-0 h-lvh transition-opacity duration-300", armed && "opacity-0")}>
         {/* Backing for the text, on the left or along the bottom on phones. */}
-        <div ref={backing} className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-50% md:bg-gradient-to-r md:from-[#0a0c0d]/90 md:via-[#0a0c0d]/40 md:to-60%" />
+        <div ref={backing} className="absolute inset-0 bg-gradient-to-t from-[#0a0c0d] via-[#0a0c0d]/80 via-60% to-transparent to-85% md:via-30% md:bg-gradient-to-r md:from-[#0a0c0d]/95 md:via-[#0a0c0d]/80 md:to-60%" />
       </div>
+
+      <p ref={label} className={cn("pointer-events-none fixed bottom-16 right-8 hidden bg-[#0a0c0d]/80 px-4 py-2 text-sm text-[#d9a441] [@media(min-width:64em)_and_(min-height:40em)]:block", armed && "!opacity-0")}>
+        {NAMES[chapter]}
+      </p>
 
       <nav aria-label="Sections" onKeyDown={(e) => e.key === "Escape" && setMenu(false)} className={cn("fixed inset-x-0 top-0 z-20 text-sm transition-opacity duration-300", armed && "opacity-0")}>
         <div className="flex items-center justify-between gap-6 bg-[#0a0c0d]/90 px-5 md:bg-transparent md:bg-gradient-to-b md:from-[#0a0c0d] md:via-[#0a0c0d]/90 md:via-60% md:to-transparent md:px-14 md:pb-8 md:pt-4">
@@ -332,7 +340,13 @@ export default function JourneyPage() {
               </li>
             ))}
           </ul>
-          <PauseButton className="h-12 text-[#b4bab0] transition-colors hover:text-[#d9a441]" />
+          <div className="flex items-center">
+            <a href="/text/" data-view="text" className="flex h-12 min-w-11 items-center whitespace-nowrap text-[#b4bab0] transition-colors hover:text-[#d9a441]">
+              {/* Short on phones, to fit beside the menu button. */}
+              <span className="max-md:sr-only">Go to&nbsp;</span>
+              <span className="max-md:capitalize">plain site</span>
+            </a>
+          </div>
         </div>
       </nav>
 
@@ -344,9 +358,9 @@ export default function JourneyPage() {
           aria-label={c.name}
           onFocus={() => reveal(i)}
           className="relative"
-          style={{ height: `${(c.hold + (i < CHAPTERS.length - 1 ? TRANSITION : 1)) * 100}vh` }}
+          style={{ height: `${(c.hold + c.dive + (i < CHAPTERS.length - 1 ? c.travel : 1)) * 100}vh` }}
         >
-          <div className="sticky top-0 flex h-svh flex-col justify-end p-5 pb-6 md:justify-center md:p-14">
+          <div className="sticky top-0 flex h-svh flex-col justify-end p-5 pb-6 md:justify-center md:p-14 [@media(max-height:52em)]:!pb-2 [@media(max-height:52em)]:!pt-16 [@media(max-height:52em)]:[&_h2]:!mb-3 [@media(max-height:52em)]:[&_h2]:!text-3xl">
             <div ref={(el) => void (panels.current[i] = el)} className={cn(
                 "w-full max-w-md",
                 // The tallest lists reach above the page's backing on phones, so they bring their own.
@@ -361,7 +375,7 @@ export default function JourneyPage() {
               id={TARGET}
               type="button"
               hidden
-              aria-label="A lit plate: enter the shooting range. Needs a mouse and keyboard."
+              aria-label="A knot of amber light: enter the shooting range. Needs a mouse and keyboard."
               onClick={() => {
                 takeMouse().catch(() => {}) // the range then opens on its menu
                 setArmed(true)

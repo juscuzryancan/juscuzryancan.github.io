@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Quartz, downloaded by scripts/build-text.mjs
+/.quartz-app/
+/public/text/

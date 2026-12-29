@@ -8,30 +8,27 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Canvas, useFrame } from "@react-three/fiber"
 import { Environment, Lightformer } from "@react-three/drei"
 import {
-  BufferGeometry,
   Color,
   ConeGeometry,
   type DirectionalLight,
   DynamicDrawUsage,
   type Fog,
-  Float32BufferAttribute,
-  InstancedBufferAttribute,
   type InstancedMesh,
   MathUtils,
   Matrix4,
   type MeshBasicMaterial,
-  MeshDepthMaterial,
-  MeshStandardMaterial,
   Object3D,
   type PerspectiveCamera,
   type PointLight,
   Quaternion,
-  RGBADepthPacking,
   Vector3,
 } from "three"
 import { ImprovedNoise } from "three/examples/jsm/math/ImprovedNoise.js"
 import { Finish } from "@/components/journey-finish"
+import { makePlate, makeShadow, makeSteel } from "@/components/journey-plates"
+import { serpent, spine, thickness } from "@/components/journey-serpent"
 import Range, { ARENA, player } from "@/components/journey-range"
+import Road, { flightAt, stream, STATIONS } from "@/components/journey-road"
 import { experiences, projects } from "@/lib/content"
 import { ALARM_SECONDS, CHAPTERS, locate, type Pick, type Picks, screenHeight, TARGET } from "@/lib/journey"
 import { range } from "@/lib/range"
@@ -69,6 +66,8 @@ type World = {
   blast: Vector3 | null
   /** Seconds of motion so far. Stands still while the visitor has motion paused. */
   time: number
+  /** Distance from the camera to what the lens is focused on. */
+  focus: number
   paused: boolean
   picks: Picks
   /** The open job and project, easing toward the latest choice. Jobs count on past the last as they go round. */
@@ -78,7 +77,7 @@ type World = {
 }
 
 function useWorld(picks: Picks, alert: boolean, armed: boolean, paused: boolean) {
-  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, range: 0, armed, blast: null, time: 0, paused, sub: 0, change: 0, surge: 0, heat: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
+  const world = useRef<World>({ chapter: 0, alarm: alert ? 1 : 0, range: 0, armed, blast: null, time: 0, focus: 40, paused, sub: 0, change: 0, surge: 0, heat: 0, picks, job: picks.job, project: picks.project, pointer: { x: 0, y: 0, active: false } })
   useEffect(() => void (world.current.picks = picks), [picks])
   useEffect(() => void (world.current.paused = paused), [paused])
   useEffect(() => void (world.current.armed = armed), [armed])
@@ -114,127 +113,6 @@ function useWorld(picks: Picks, alert: boolean, armed: boolean, paused: boolean)
 type WorldRef = ReturnType<typeof useWorld>
 
 // ---------- Plates ----------
-
-/**
- * Outline of half a plate, from the middle of its face, out over the edge and down the side.
- * [radius, depth below the end]; depths stay true to size however long the plate is stretched.
- */
-const OUTLINE = [
-  [0, 0], [0.8, 0], [0.812, 0.07], [0.842, 0.07], [0.854, 0], // a groove cut into the face
-  [0.972, 0], [0.988, 0.016], // a hairline bevel, just enough to catch the light
-  [0.988, 0.5], [0.95, 0.52], [0.95, 0.555], [0.988, 0.575], // and a groove around the side
-]
-const GROOVES = [1, 2, 3, 7, 8, 9] // the stretches of outline inside a groove
-
-/** `cap` is the depth, `seam` marks grooves, `plate` is per instance: slant of the cut (x, z) and glow. */
-function makePlate(count: number) {
-  const rim = [...OUTLINE.map(([r, d]) => [r, 0.5, -d]), ...OUTLINE.map(([r, d]) => [r, -0.5, d]).reverse()]
-  const half = OUTLINE.length
-  const position: number[] = []
-  const normal: number[] = []
-  const cap: number[] = []
-  const seam: number[] = []
-  for (let s = 0; s < rim.length - 1; s++) {
-    const groove = GROOVES.includes(s < half ? s : rim.length - 2 - s) ? 1 : 0
-    for (let i = 0; i < 6; i++)
-      for (const [end, corner] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) {
-        const [r, y, c] = rim[s + end]
-        const angle = ((i + corner) * Math.PI) / 3 + Math.PI / 6
-        position.push(Math.cos(angle) * r, y, Math.sin(angle) * r)
-        normal.push(Math.cos(angle), 0, Math.sin(angle))
-        cap.push(c)
-        seam.push(groove)
-      }
-  }
-  const g = new BufferGeometry()
-  g.setAttribute("position", new Float32BufferAttribute(position, 3))
-  g.setAttribute("normal", new Float32BufferAttribute(normal, 3))
-  g.setAttribute("cap", new Float32BufferAttribute(cap, 1))
-  g.setAttribute("seam", new Float32BufferAttribute(seam, 1))
-  g.setAttribute("plate", new InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage))
-  return g
-}
-
-type Shader = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }
-
-function shapePlate(shader: Shader) {
-  shader.vertexShader = shader.vertexShader
-    .replace(
-      "#include <common>",
-      `#include <common>
-      attribute float cap;
-      attribute float seam;
-      attribute vec3 plate;
-      varying vec2 vPlate; // seam, glow
-      varying vec3 vSpot; // x and z on the plate, distance along it
-      varying float vHalf;`,
-    )
-    .replace(
-      "#include <begin_vertex>",
-      `vec3 transformed = position;
-      float wide = length(instanceMatrix[0].xyz);
-      float tall = max(length(instanceMatrix[1].xyz), 0.0001);
-      transformed.y += (cap + dot(position.xz, plate.xy)) * min(wide, tall * 0.5) / tall;
-      vPlate = vec2(seam, plate.z);
-      vSpot = vec3(position.xz, transformed.y * tall);
-      vHalf = tall * 0.5;`,
-    )
-}
-
-/** Dark machined steel: brushed, falling into shadow down its length, lit only inside the grooves. */
-function makeSteel() {
-  const glow = { value: new Color() }
-  const steel = new MeshStandardMaterial({ flatShading: true, metalness: 0.94, roughness: 0.27 })
-  steel.onBeforeCompile = (shader) => {
-    shapePlate(shader)
-    shader.uniforms.uGlow = glow
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-        varying vec2 vPlate;
-        varying vec3 vSpot;
-        varying float vHalf;
-        uniform vec3 uGlow;
-        float scratch(float x) {
-          float i = floor(x), f = fract(x);
-          return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.0) * 127.1) * 43758.5), f * f * (3.0 - 2.0 * f));
-        }`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        diffuseColor.rgb *= mix(0.08, 1.0, exp(-max(vHalf - abs(vSpot.z), 0.0) * 0.2)) * (1.0 - vPlate.x * 0.85);`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        `#include <roughnessmap_fragment>
-        float grain = (vSpot.x * 0.8 + vSpot.y * 0.6) * 130.0;
-        // Fade the brushing out before it gets finer than a pixel.
-        roughnessFactor += (scratch(grain) - 0.5) * 0.13 * (1.0 - smoothstep(0.3, 1.0, fwidth(grain)));`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uGlow * (vPlate.x * vPlate.y * 3.2 + max(vPlate.y - 1.0, 0.0) * 0.4);`,
-      )
-      .replace(
-        "#include <opaque_fragment>",
-        `// A plate right beside a light would otherwise glow the whole picture white.
-        float peak = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
-        outgoingLight *= min(1.0, 2.6 / max(peak, 0.001));
-        #include <opaque_fragment>`,
-      )
-  }
-  return { steel, glow }
-}
-
-/** The same shape for the shadow pass. */
-function makeShadow() {
-  const shadow = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
-  shadow.onBeforeCompile = shapePlate
-  return shadow
-}
 
 /** Hexagonal grid cells, from the center outward. */
 function makeCells(rings: number) {
@@ -327,6 +205,8 @@ function onShell(o: Place, s: ReturnType<typeof shell>, i: number, scale: number
   }
 }
 const edge = new Vector3()
+const radial = new Vector3()
+const normal = new Vector3()
 const FORWARD = new Vector3(0, 0, 1)
 
 /** `unit` is the plate radius that makes the grid 24 across, whatever the plate count. */
@@ -340,44 +220,68 @@ const PROJECT_SWING = Math.min(2.2, 12 / PROJECT_STEPS)
 /** The sheet of plates in Projects: how far forward it is at a point. */
 const sheet = (x: number, y: number, t: number) =>
   Math.sin(x * 0.085 + y * 0.05 - t * 0.35) * 4 + noise.noise(x * 0.04, y * 0.04, t * 0.08) * 6 - (x * x) * 0.006
-/** The surface in Contact. */
-const sea = (x: number, z: number, t: number) =>
-  noise.noise(x * 0.022, z * 0.022 - t * 0.05, t * 0.05) * 13 + Math.sin(z * 0.07 + x * 0.02 + t * 0.4) * 1.2
-
 /** The spot on the Home sphere where passing plates light up: the way into the shooting range. */
 const SPOT = new Vector3(0.3, 0.5, 0.81).setLength(15.4)
 
 const STRUCTURES: Structure[] = [
-  // Home: a closed sphere of armor. A wave passes over it and the plates swing open like blades.
+  // Home: a reactor. A shell of armor split into six petals around a white-hot core, turning against each other.
   (o, i, n, _cells, _unit, t) => {
-    const s = shell("ball", n)
+    const outer = Math.floor(n * 0.76)
+    const beacon = n - 1 - i
+    if (range.available && beacon < 7) {
+      // A small cluster that holds the spot, whatever the shell is doing: the way into the shooting range.
+      const wide = 0.9 * Math.sqrt(975 / n) ** 0.5
+      const turn = (beacon * Math.PI) / 3
+      o.axis.copy(SPOT).normalize()
+      o.along.crossVectors(UP, o.axis).normalize()
+      radial.crossVectors(o.axis, o.along)
+      o.pos.copy(SPOT).addScaledVector(o.axis, 1.6)
+      if (beacon > 0) o.pos.addScaledVector(o.along, Math.cos(turn) * wide * 1.8).addScaledVector(radial, Math.sin(turn) * wide * 1.8)
+      o.width = wide
+      o.height = 0.5
+      o.glow = 2.2
+      return
+    }
+    if (i >= outer) {
+      const core = shell("ball", n - outer)
+      onShell(o, core, i - outer, 8.5, -t * 0.3, 0, 0.1 + 0.1 * Math.sin(t * 0.9))
+      o.height = 1.1
+      o.glow = 1.7 + 1.4 * Math.max(0, noise.noise(i * 0.31, t * 0.5, 0))
+      return
+    }
+    const s = shell("ball", outer)
     const row = s.rows[Math.floor(i / s.count)]
-    const a = ((i % s.count) / s.count) * Math.PI * 2
+    const column = (i % s.count) / s.count
+    const a = column * Math.PI * 2
     const r = row?.r ?? 0
     const wave = noise.noise(Math.cos(a) * r * 1.3 + 5, (row?.y ?? 0) * 1.3 - t * 0.13, Math.sin(a) * r * 1.3)
     const open = smoothstep(wave, 0.08, 0.42)
-    onShell(o, s, i, 15, t * 0.06, open * 1.6, open * 0.95)
-    for (const v of [o.pos, o.axis, o.along]) v.applyAxisAngle(FORWARD, -0.42)
-    o.height = 0.4
-    const gap = 15 * Math.sqrt(14.5 / n) // between plates: wider on devices that get fewer
-    o.glow = Math.max(open * 0.9, (range.available ? 2 : 0) * (1 - smoothstep(o.pos.distanceTo(SPOT), gap * 0.8, gap * 1.3)))
+    onShell(o, s, i, 15, t * 0.06, open * 3.2, open * 0.95)
+    // Draw each petal's plates toward its middle, leaving slits to see the core through.
+    const squeeze = (column - (Math.floor(column * 6) + 0.5) / 6) * Math.PI * 2 * 0.45
+    for (const v of [o.pos, o.axis, o.along]) v.applyAxisAngle(UP, squeeze).applyAxisAngle(FORWARD, -0.42)
+    o.width *= 0.78
+    o.height = 1.3
+    o.glow = open * 0.8
   },
-  // About: the sphere turned inside out into a passage, and the camera goes through.
+  // About: the armor turned inside out into a vortex, with five spiral blades, and the camera goes through.
   (o, i, n, _cells, _unit, t) => {
     const count = Math.round(Math.sqrt(n) * 0.75)
     const row = Math.floor(i / count)
     const size = plateSize(16, count)
-    const a = (((i % count) + (row % 2) * 0.5) / count) * Math.PI * 2 + t * 0.02
     const z = 62 - row * size * 1.5
+    const around = (((i % count) + (row % 2) * 0.5) / count) * Math.PI * 2
+    const a = around + z * 0.035 + t * 0.09
+    const blade = Math.max(0, Math.cos(around * 5 - z * 0.06)) ** 6
     const wave = smoothstep(noise.noise(Math.cos(a) * 1.1, Math.sin(a) * 1.1, z * 0.045 + t * 0.16), 0.05, 0.5)
-    o.axis.set(Math.cos(a), Math.sin(a), 0)
+    o.axis.set(-Math.cos(a), -Math.sin(a), 0)
     o.along.set(0, 0, 1)
-    o.pos.copy(o.axis).multiplyScalar(16 - wave * 3.5).setZ(z)
-    o.width = size * 0.985
-    o.height = 0.7
-    o.glow = wave > 0.75 ? (wave - 0.75) * 4 : 0
+    o.pos.set(Math.cos(a), Math.sin(a), 0).multiplyScalar(16.5 - wave * 2.5 - blade * 3).setZ(z)
+    o.width = size * 0.97
+    o.height = 0.8 + blade * 5 + wave * 1.5
+    o.glow = blade > 0.8 ? 0.85 : wave > 0.75 ? (wave - 0.75) * 4 : 0
   },
-  // Experience: a needle per job, on a carousel. The open one comes to the front and unfolds.
+  // Experience: a twisting finned tower per job, on a carousel. The open one comes to the front and unfolds.
   (o, i, n, _cells, _unit, t, at) => {
     const k = i % JOBS
     const s = shell("spire", Math.floor(n / JOBS))
@@ -385,30 +289,33 @@ const STRUCTURES: Structure[] = [
     const up = smoothstep(Math.cos(round), 0.2, 0.95)
     const index = Math.floor(i / JOBS)
     const row = s.rows[Math.floor(index / s.count)]
-    const pulse = Math.max(0, Math.sin((row?.y ?? 0) * 0.2 - t * 0.7 + ((index % s.count) / s.count) * Math.PI * 2)) ** 3
+    const around = ((index % s.count) / s.count) * Math.PI * 2
+    const pulse = Math.max(0, Math.sin((row?.y ?? 0) * 0.2 - t * 0.7 + around)) ** 3
     const open = up * pulse
-    onShell(o, s, index, 1, t * 0.09 * (k % 2 ? -1 : 1), open * 0.9, open * 0.75)
+    const fin = Math.max(0, Math.cos(around * 3)) ** 4
+    const twist = (row?.y ?? 0) * 0.2 + t * 0.09 * (k % 2 ? -1 : 1)
+    onShell(o, s, index, 1, twist, open * 0.9 + fin * (row?.r ?? 0) * 1.8, open * 0.75 + fin * 0.5)
     o.pos.x += 13 + Math.sin(round) * 17
     o.pos.y += -5 - (1 - up) * 5
     o.pos.z += (Math.cos(round) - 1) * 18
-    o.height = Math.min(0.4, o.width * 0.5)
-    o.glow = open
+    o.height = Math.min(1.1, o.width * 0.9)
+    o.glow = Math.max(open, fin > 0.9 ? up * 0.6 : 0)
   },
-  // Skills: one armored ring per category around a core, like a gyroscope. Each skill owns an arc.
+  // Skills: a twisted band per category around a core, like a gyroscope of Möbius strips. Each skill owns an arc.
   (o, i, n, _cells, _unit, t, _at, pick) => {
     const core = Math.floor(n * 0.16)
     if (i < core) {
       onShell(o, shell("ball", core), i, 4.4, -t * 0.25, 0, 0.12 + 0.12 * Math.sin(t * 0.8))
-      o.height = 0.22
-      o.glow = 0.55
+      o.height = 0.8
+      o.glow = 0.9
       return
     }
     const k = (i - core) % 4
     const each = Math.floor((n - core) / 4)
     const index = Math.floor((i - core) / 4)
-    const count = Math.floor(each / 2)
+    const count = Math.floor(each / 3)
     const lane = Math.floor(index / count)
-    if (lane > 1) return void onShell(o, shell("ball", core), n, 1, 0, 0, 0)
+    if (lane > 2) return void onShell(o, shell("ball", core), n, 1, 0, 0, 0)
     const radius = 8.6 + k * 4.1
     const size = plateSize(radius, count)
     const along = ((index % count) + (lane % 2) * 0.5) / count
@@ -417,14 +324,18 @@ const STRUCTURES: Structure[] = [
     const x = Math.cos(a)
     const z = Math.sin(a)
     const on = pick?.ring === k && Math.floor((along % 1) * pick.count) === pick.item
-    o.axis.set(x, z * Math.sin(tilt), z * Math.cos(tilt))
-    o.along.set(0, Math.cos(tilt), -Math.sin(tilt))
-    o.pos.copy(o.axis).multiplyScalar(radius + (on ? 1.3 : 0)).addScaledVector(o.along, (lane - 0.5) * size * 1.5)
+    // Three half turns on the way round.
+    const half = along * Math.PI * 3
+    radial.set(x, z * Math.sin(tilt), z * Math.cos(tilt))
+    normal.set(0, Math.cos(tilt), -Math.sin(tilt))
+    o.axis.copy(radial).multiplyScalar(Math.cos(half)).addScaledVector(normal, -Math.sin(half))
+    o.along.copy(normal).multiplyScalar(Math.cos(half)).addScaledVector(radial, Math.sin(half))
+    o.pos.copy(radial).multiplyScalar(radius + (on ? 1.3 : 0)).addScaledVector(o.along, (lane - 1) * size * 1.55)
     o.width = size * 0.985
     o.height = 0.45
     o.glow = on ? 1.9 : 0
   },
-  // Projects: a sheet of plates moving like cloth. The ones at the open project come forward.
+  // Projects: a city of columns rising and falling toward the camera. The ones at the open project thrust out.
   (o, i, _n, cells, unit, t, at) => {
     const u = unit * 1.4
     const x = cells[i].x * u
@@ -432,26 +343,16 @@ const STRUCTURES: Structure[] = [
     const d = Math.hypot(x - lerp(5, 19, at / PROJECT_STEPS), y - Math.cos(at * PROJECT_SWING) * 8)
     const near = 1 - smoothstep(d, 3.5, 6)
     const z = sheet(x, y, t)
-    o.axis.set(z - sheet(x + 1, y, t), z - sheet(x, y + 1, t), 1).normalize()
+    const rise = Math.max(0, noise.noise(x * 0.11 + 9, y * 0.11, t * 0.14) + 0.25)
+    o.height = 1 + rise * rise * 16 + near * 7 + Math.max(0, Math.sin(d * 0.6 - t * 1.4)) * Math.exp(-d * 0.09) * 2
+    o.axis.set((z - sheet(x + 1, y, t)) * 0.6, (z - sheet(x, y + 1, t)) * 0.6, 1).normalize()
     o.along.set(0, 1, 0)
-    o.pos.set(x, y, z - 4 + Math.sin(d * 0.6 - t * 1.4) * Math.exp(-d * 0.09) * 1.1).addScaledVector(o.axis, near * 4.5)
-    o.width = u * 0.985
-    o.height = 0.55
+    o.pos.set(x, y, z - 8).addScaledVector(o.axis, o.height / 2)
+    o.width = u * 0.95
     o.glow = near * 0.9
   },
-  // Contact: it settles into an open surface running to the horizon.
-  (o, i, _n, cells, unit, t) => {
-    const u = unit * 3.1
-    const x = cells[i].x * u
-    const z = cells[i].y * u - 24
-    const y = sea(x, z, t)
-    o.axis.set(y - sea(x + 1, z, t), 1, y - sea(x, z + 1, t)).normalize()
-    o.along.set(0, 0, 1)
-    o.pos.set(x, y - 13, z)
-    o.width = u * 0.985
-    o.height = 0.9
-    o.glow = 0
-  },
+  // Contact: an ouroboros, the loop closed.
+  (o, i, n, _cells, _unit, t) => serpent(o, i, n, t),
   // 404: the sphere in alarm. Shockwaves run down it, blowing plates open, and some are thrown clear.
   (o, i, n, _cells, _unit, t) => {
     const s = shell("ball", n)
@@ -532,7 +433,7 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
         slant: [(random(9) - 0.5) * 0.3, (random(10) - 0.5) * 0.3],
       }
     })
-    return { cells, n, plates, from, to, unit: 24 / (Math.sqrt(3) * rings) }
+    return { cells, n, plates, from, to, unit: 24 / (Math.sqrt(3) * rings), placed: false }
   }, [rings])
 
   const plate = useMemo(() => makePlate(sim.n), [sim])
@@ -548,8 +449,11 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
     })
   }, [sim, plate])
 
-  /** Move `from` a fraction `f` of the way to `to`, by way of a burst. Returns how burst apart it is. */
-  const cross = (p: (typeof sim.plates)[number], f: number, t: number) => {
+  /**
+   * Move `from` a fraction `f` of the way to `to`, by way of a burst. Returns how burst apart it is.
+   * Between two stations the burst is gathered into a river above the road.
+   */
+  const cross = (p: (typeof sim.plates)[number], f: number, t: number, travels = false) => {
     const { from, to } = sim
     from.pos.lerp(to.pos, f)
     from.axis.lerp(to.axis, f)
@@ -561,11 +465,12 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
     from.glow = lerp(from.glow, to.glow, f)
     // Thrown outward and caught by a turbulent current on the way over.
     const burst = Math.sin(f * Math.PI)
-    const e = burst * 24
+    const e = burst * (travels ? 5 : 24)
     const q = from.pos
     q.x += (p.dir.x + noise.noise(q.y * 0.04, q.z * 0.04, t * 0.2) * 1.6) * e
     q.y += (p.dir.y + noise.noise(q.z * 0.04, q.x * 0.04, t * 0.2 + 7) * 1.6) * e
     q.z += (p.dir.z + noise.noise(q.x * 0.04, q.y * 0.04, t * 0.2 + 13) * 1.6) * e
+    if (travels) stream(q, p.dir, burst)
     return burst
   }
 
@@ -582,14 +487,25 @@ function Plates({ rings, world }: { rings: number; world: WorldRef }) {
     const { pointer } = w
     if (pointer.active) ray.set(pointer.x, pointer.y, 0.5).unproject(camera).sub(camera.position).normalize()
 
+    // They start scattered around wherever the visitor is, which /#projects puts down the road.
+    if (!sim.placed) {
+      sim.placed = true
+      for (const p of plates) p.pos.add(STATIONS[w.chapter])
+    }
+    const travels = w.change > 0 && !STATIONS[w.chapter].equals(STATIONS[w.chapter + 1])
+
     for (let i = 0; i < n; i++) {
       const p = plates[i]
       STRUCTURES[w.chapter](from, i, n, cells, unit, t, opened(w, w.chapter), w.picks.skill)
+      from.pos.add(STATIONS[w.chapter])
       let burst = 0
       if (w.change > 0) {
         // Each plate leaves in its own time, so the change sweeps through the structure.
         STRUCTURES[w.chapter + 1](to, i, n, cells, unit, t, opened(w, w.chapter + 1), w.picks.skill)
-        burst = cross(p, smoothstep(w.change * 1.7 - p.delay * 0.7, 0, 1), t)
+        to.pos.add(STATIONS[w.chapter + 1])
+        // On a flight the plates run ahead of the camera, so they are built when it gets there.
+        const f = travels ? w.change * 1.8 - p.delay * 0.8 : w.change * 1.7 - p.delay * 0.7
+        burst = cross(p, smoothstep(f, 0, 1), t, travels)
       }
       if (w.alarm > 0) {
         STRUCTURES[ALERT](to, i, n, cells, unit, t, 0, null)
@@ -665,14 +581,16 @@ const SHOTS: ((o: Shot, sub: number, side: number) => void)[] = [
   },
   (o, s, side) => (o.pos.set(-6 * side + s * 8, 10 - s * 6, 60), o.look.set(-14 * side, -11 * (1 - side), 0)),
   (o, s, side) => (o.pos.set(-16 * side + s * 10, -6 + s * 10, 46), o.look.set(-4 * side, -6 * (1 - side), 0)),
-  (o) => (o.pos.set(0, 5, 50), o.look.set(0, -1, -40)),
+  (o, _s, side) => (o.pos.set(-4 * side, 3, 66 + 26 * (1 - side)), o.look.set(-13 * side, -8 * (1 - side), 0)),
   (o, _s, side) => (o.pos.set(-4 * side, 9, 48), o.look.set(-12 * side, -9 * (1 - side), 0)),
 ]
-const LIGHTS = [[-14, 22, -8], [4, 8, 30], [-22, 16, 14], [-18, 14, 10], [-26, 12, 9], [0, 12, -40], [-14, 22, 8]]
+/** What the lens focuses on in each chapter, from its station. */
+const FOCUS = [[2, 3, 13], [8, -6, -5], [13, -3, 7], [0, 0, 8], [9, 0, 5], [0, 0, 4], [0, 0, 12]].map(([x, y, z]) => new Vector3(x, y, z))
+const LIGHTS = [[-14, 22, -8], [4, 8, 30], [-22, 16, 14], [-18, 14, 10], [-26, 12, 9], [-18, 20, 22], [-14, 22, 8]]
 
 /** The colors each change passes through: a hot one and a cold one. Sections themselves stay steel. */
 const HUES = [
-  ["#ff9a2e", "#1f7bff"],
+  ["#d9a441", "#8fa3ad"],
   ["#ff5a1f", "#12c2b8"],
   ["#ffb13d", "#2a5cff"],
   ["#ff4a2a", "#16b8c9"],
@@ -684,6 +602,7 @@ const ALARM_GLOW = new Color().setRGB(1, 0.06, 0.03)
 const a = shot()
 const b = shot()
 const look = new Vector3()
+const subject = new Vector3()
 const sun = new Vector3()
 const CENTER = new Vector3(0, -4, 0)
 const OVERHEAD = new Vector3(14, 26, 12)
@@ -691,6 +610,7 @@ const CALM = new Color(BACKGROUND)
 const haze = new Color()
 const ALARMED = new Color("#0a0203")
 const DAY = new Color("#e9eff2")
+const CORE = new Color("#ffa53a")
 const EMBER = new Color("#ff6a55")
 
 function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; alert: boolean }) {
@@ -710,7 +630,8 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     const side = smoothstep(aspect, 0.8, 1.3)
     w.surge = Math.sin(w.change * Math.PI)
     w.range = clamp(w.range + ((w.armed ? 1 : -1) * dt) / ALARM_EASE, 0, 1)
-    w.heat = smoothstep(Math.max(w.surge, Math.sin(w.range * Math.PI)), 0.4, 1)
+    const calm = w.chapter === 0 ? 0.45 : 1 // the flight stays sharp enough to see the road
+    w.heat = smoothstep(Math.max(w.surge * calm, Math.sin(w.range * Math.PI)), 0.4 * calm, 1)
     // The pointer belongs to the player in there.
     if (w.range > 0) w.pointer.active = false
     const settle = 1 - Math.exp(-4 * dt)
@@ -722,10 +643,15 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     const red = smoothstep(w.alarm, 0, 1)
 
     SHOTS[w.chapter](a, w.sub, side)
+    a.pos.add(STATIONS[w.chapter])
+    a.look.add(STATIONS[w.chapter])
     let lx = LIGHTS[w.chapter]
     if (w.change > 0) {
-      const f = smoothstep(w.change, 0.1, 0.95)
+      const travels = !STATIONS[w.chapter].equals(STATIONS[w.chapter + 1])
+      const f = travels ? flightAt(w.change) : smoothstep(w.change, 0.1, 0.95)
       SHOTS[w.chapter + 1](b, 0, side)
+      b.pos.add(STATIONS[w.chapter + 1])
+      b.look.add(STATIONS[w.chapter + 1])
       a.pos.lerp(b.pos, f)
       a.look.lerp(b.look, f)
       const next = LIGHTS[w.chapter + 1]
@@ -733,6 +659,12 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
       // Arc through the debris rather than cutting straight across.
       a.pos.x += w.surge * (w.chapter % 2 ? -13 : 13)
       a.pos.z -= w.surge * 9
+      // High over the river of plates, looking down the road.
+      if (travels) {
+        a.pos.x += w.surge * 10
+        a.pos.y += w.surge * 7
+        a.look.y -= w.surge * 9
+      }
     }
     if (red > 0) {
       SHOTS[ALERT](b, 0, side)
@@ -763,6 +695,11 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     now.current.pos.lerp(a.pos, k)
     now.current.look.lerp(a.look, k)
 
+    subject.copy(FOCUS[w.chapter]).add(STATIONS[w.chapter])
+    if (w.change > 0) subject.lerp(look.copy(FOCUS[w.chapter + 1]).add(STATIONS[w.chapter + 1]), w.change)
+    subject.lerp(FOCUS[ALERT], red)
+    w.focus = lerp(w.focus, camera.position.distanceTo(subject), k)
+
     const s = sway.current
     s.x += (w.pointer.x * 2 - s.x) * (1 - Math.exp(-1.8 * dt))
     s.y += (w.pointer.y * 1.2 - s.y) * (1 - Math.exp(-1.8 * dt))
@@ -789,6 +726,13 @@ function Director({ world, lite, alert }: { world: WorldRef; lite: boolean; aler
     const inside = w.chapter === 1 ? 1 - w.change : w.chapter === 0 ? w.change : 0
     lamp.current!.intensity = inside * 1400
     lamp.current!.position.subVectors(now.current.look, camera.position).setLength(26).add(camera.position)
+    // The core of the reactor lights the insides of its shell.
+    const core = w.chapter === 0 ? Math.max(0, 1 - w.change * 4) * (1 - red) : 0
+    if (core > 0) {
+      lamp.current!.color.copy(CORE)
+      lamp.current!.position.set(0, 0, 0)
+      lamp.current!.intensity = core * 260
+    }
     if (inRange > 0) {
       lamp.current!.position.set(0, 13, 0)
       lamp.current!.intensity = inRange * 800
@@ -870,7 +814,10 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
     mesh.current!.visible = world.current.range < 0.9
     if (!mesh.current!.visible) return
     const { pos, vel, next, cells } = sim
-    const { chapter, surge, heat, pointer, alarm } = world.current
+    const { chapter, change, surge, heat, pointer, alarm } = world.current
+    // One in three follows once the serpent is there.
+    const contact = CHAPTERS.length - 1
+    const follow = (chapter === contact ? 1 : chapter === contact - 1 ? smoothstep(change, 0.4, 1) : 0) * (1 - alarm)
     paint.current!.color.copy(WHITE).lerp(tint.copy(HUES[chapter][1]).multiplyScalar(2.5), heat).lerp(RED, alarm)
     const cruise = CRUISE * (1 + Math.max(alarm * 1.6, surge * 3.5))
     camera.getWorldDirection(center).multiplyScalar(36).add(camera.position)
@@ -935,6 +882,21 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
       ay += Math.sin(angle) * cruise * 0.7 - vel[o + 1]
       az += noise.noise(x * 0.02 + 40, y * 0.02, t * 0.05) * cruise * 1.4 - vel[o + 2]
 
+      const follower = follow > 0 && i % 3 === 0
+      if (follower) {
+        // Each has a place along the body, drifting toward the tail, and circles it.
+        const s = (i * 0.6180339887 + t * 0.025) % 1
+        const orbit = i * 2.4 + t * (1.1 + (i % 5) * 0.2)
+        spine(s, t, ahead).add(STATIONS[contact])
+        const r = thickness(s) + 1.8 + (i % 7) * 0.45
+        ahead.x += Math.cos(orbit) * r * 0.7
+        ahead.y += Math.sin(orbit) * r * 0.7
+        ahead.z += Math.sin(orbit * 1.3) * r
+        ax += ((ahead.x - x) * 7 - vel[o] * 2.4) * follow
+        ay += ((ahead.y - y) * 7 - vel[o + 1] * 2.4) * follow
+        az += ((ahead.z - z) * 7 - vel[o + 2] * 2.4) * follow
+      }
+
       if (pointer.active) {
         away.set(x, y, z).sub(camera.position)
         away.addScaledVector(ray, -away.dot(ray))
@@ -962,7 +924,8 @@ function Flock({ count, world }: { count: number; world: WorldRef }) {
       dummy.position.set(pos[o], pos[o + 1], pos[o + 2])
       // Shrink those right in front of the camera so none cross the text as big streaks.
       edge = Math.max(0, Math.min(edge, (dummy.position.distanceTo(camera.position) - 8) / 14))
-      dummy.scale.set(edge, edge, edge * (1 + surge * 2.5))
+      const big = follower ? 1 + follow * 1.8 : 1
+      dummy.scale.set(edge * big, edge * big, edge * (1 + surge * 2.5) * (follower ? 1 + follow * 0.6 : 1))
       dummy.lookAt(ahead.set(pos[o] + vel[o], pos[o + 1] + vel[o + 1], pos[o + 2] + vel[o + 2] + 0.001))
       dummy.updateMatrix()
       dummy.matrix.toArray(mesh.current!.instanceMatrix.array, i * 16)
@@ -1046,13 +1009,19 @@ export default function JourneyScene({ lite, picks = NOTHING, alert = false, arm
         <Lightformer intensity={5} color="#cfdde4" position={[5, 1, 2]} scale={[0.3, 9, 1]} target={[0, 0, 0]} />
         <Lightformer intensity={1} color="#8fa3ad" position={[0, 2, 6]} scale={[10, 5, 1]} target={[0, 0, 0]} />
         <Lightformer intensity={2} color="#d9a441" position={[3, -4, -3]} scale={[8, 0.3, 1]} target={[0, 0, 0]} />
+        {/* One broad soft box overhead, and long strips that draw clean lines along the metal. */}
+        <Lightformer intensity={0.5} color="#bcd0e0" position={[0, 7, -1]} scale={[12, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer intensity={4} color="#dcefff" position={[0, 1, -6]} scale={[12, 0.25, 1]} target={[0, 0, 0]} />
+        <Lightformer intensity={3} color="#a9cdea" position={[6, -2, 1]} scale={[0.15, 10, 1]} target={[0, 0, 0]} />
+        <Lightformer intensity={3} color="#eef6ff" position={[0, -5, 4]} scale={[10, 0.15, 1]} target={[0, 0, 0]} />
       </Environment>
       <Director world={world} lite={lite} alert={alert} />
       <Plates rings={lite ? 11 : 18} world={world} />
+      <Road world={world} />
       {visited && <Range world={world} />}
       <Flock count={count} world={world} />
       {/* On devices that can't keep up: fewer pixels, then a thinner flock, then no camera effects. */}
-      {slow < 3 && <Finish lite={lite} look={world} />}
+      {slow < 3 && <Finish lite={lite || slow > 0} look={world} />}
       {count > 200 && <SlowCheck onSlow={() => setSlow((n) => n + 1)} />}
     </Canvas>
   )

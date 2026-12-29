@@ -48,7 +48,7 @@ export function useSettle() {
       const { chapter, change } = locate(window.scrollY / screenHeight())
       if (change <= 0) return
       const onward = down ? change > COMMIT : change > 1 - COMMIT
-      const screens = onward ? STARTS[chapter + 1] + 0.02 : STARTS[chapter] + CHAPTERS[chapter].hold - 0.02
+      const screens = onward ? STARTS[chapter + 1] + 0.02 : STARTS[chapter] + CHAPTERS[chapter].hold + CHAPTERS[chapter].dive - 0.02
       glide(screens * screenHeight())
     }
     const wait = () => {

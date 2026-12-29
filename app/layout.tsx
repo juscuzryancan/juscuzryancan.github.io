@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThreeDProvider } from "@/components/three-d-provider";
 import { SceneHost } from "@/components/scene-host";
-import { HEADLINE } from "@/lib/content";
+import { DESCRIPTION } from "@/lib/content";
 import { mono } from "@/components/steel";
+import { VIEW_SCRIPT } from "@/lib/view";
 import ClientDiagnosticWrapper from "@/components/client-diagnostic-wrapper";
 
 export const metadata: Metadata = {
   title: "Ryan Riley Puzon | Software Engineer",
-  description: HEADLINE,
+  description: DESCRIPTION,
   icons: "/ryfav.PNG",
 };
 
@@ -28,6 +29,7 @@ export default function RootLayout({
     <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <style>{DECIDING_CSS}</style>
+        <script dangerouslySetInnerHTML={{ __html: VIEW_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DECIDING }} />
       </head>
       {/* Browser extensions such as Grammarly add attributes to <body>. */}

@@ -1,8 +1,10 @@
 "use client"
 
-// Decides whether a visitor gets the 3D site. Everyone does, except on devices that can't run it,
-// for people who ask their system for reduced motion, and on screens too short for a section
-// to fit (phones on their side, or zoomed in): they get the basic page, which scrolls normally.
+// Decides whether this page shows the 3D site. It doesn't on devices that can't run it, for
+// people who ask their system for reduced motion, or on screens too short for a section to fit
+// (phones on their side, or zoomed in). Those are sent to the text version (lib/view.ts). The basic
+// page is what's left for search engines, visitors without scripts, and those who chose 3D
+// despite reduced motion or a short screen.
 // Must not import three.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
@@ -38,10 +40,12 @@ export function ThreeDProvider({ children }: { children: React.ReactNode }) {
   const tier = deviceTier !== null && (failed || unsuited) ? "none" : deviceTier
   const enabled = tier !== null && tier !== "none"
 
-  // app/layout.tsx hides the page until we know which version to show.
+  // app/layout.tsx hides the page until we know which version to show. A device that can't
+  // run 3D, or where it fails, is sent to the text version (lib/view.ts).
   useEffect(() => {
-    if (tier !== null) document.documentElement.classList.remove("deciding")
-  }, [tier])
+    if (tier === null || ((failed || deviceTier === "none") && window.toText?.(true))) return
+    document.documentElement.classList.remove("deciding")
+  }, [tier, deviceTier, failed])
 
   const value = useMemo(() => ({ enabled, tier, fail }), [enabled, tier, fail])
   return <ThreeDContext.Provider value={value}>{children}</ThreeDContext.Provider>

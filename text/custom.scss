@@ -1,0 +1,40 @@
+@use "./variables.scss" as *;
+
+// Dates and reading time only mean something on blog posts.
+body:not([data-slug^="blog/"]) .content-meta {
+  display: none;
+}
+
+// Color alone doesn't mark a link.
+article a.internal,
+article a.external,
+footer a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.switch {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--gray);
+  background: transparent;
+  color: var(--secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.switch:hover {
+  border-color: var(--secondary);
+}
+
+article img[alt="Ryan Riley Puzon"] {
+  width: 11rem;
+  height: 11rem;
+  object-fit: cover;
+}
+
+.callout[data-callout="note"] {
+  --color: var(--secondary);
+  --border: var(--lightgray);
+  --bg: transparent;
+}

@@ -40,7 +40,7 @@ const SHARDS = 90
 /** Where the player's eyes are. The scene's camera moves here as the arena forms. */
 export const player = { pos: new Vector3(0, EYE, 9), turn: new Quaternion(), fov: 72 }
 
-type Look = { current: { range: number; paused: boolean; blast: Vector3 | null } }
+type Look = { current: { range: number; blast: Vector3 | null } }
 type Target = { group: Group; home: Vector3; drift: number; phase: number; age: number }
 type Shard = { pos: Vector3; vel: Vector3; spin: Vector3; life: number; size: number }
 

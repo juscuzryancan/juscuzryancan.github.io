@@ -29,6 +29,7 @@ export default function BasicPage() {
         {CHAPTERS.map((c) => (
           <a key={c.id} href={`#${c.id}`} className={cn("py-3 transition-colors hover:text-[#d9a441]", DIM)}>{c.name}</a>
         ))}
+        <a href="/text/" data-view="text" className={cn("py-3 transition-colors hover:text-[#d9a441] md:ml-auto", DIM)}>Go to plain site</a>
       </nav>
 
       <main className="mx-auto max-w-6xl px-5 md:px-14">

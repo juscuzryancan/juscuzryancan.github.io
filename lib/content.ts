@@ -53,7 +53,7 @@ export const projects = [
   {
     id: 0,
     title: "This website",
-    description: "About 1,000 steel plates that rebuild into a new structure for each section as you scroll. Devices that can't run 3D get a plain version of the same page.",
+    description: "A quarter of a million points of light drawing a different piece of mathematics for each section, run on the graphics card. Devices that can't run 3D get a plain version of the same page.",
     technologies: ["React", "TypeScript", "Next.js", "Three.js", "GitHub Actions"],
     imageUrl: "",
     demoUrl: "",
@@ -147,6 +147,9 @@ export function usedIn(skill: string): { places: Place[]; more: number } {
 }
 
 export const HEADLINE = "Software Engineer working on AI agents"
+/** What search results and link previews say about the site. */
+export const DESCRIPTION = "Ryan Riley Puzon is a software engineer in the Bay Area building AI agents at Guidewire."
+export const SITE = "https://juscuzryancan.github.io"
 export const ABOUT =
   "I'm a software engineer building AI agents at Guidewire. I like problems that start out vague and end as something people can use. Before this, I spent two years at Walmart, helping move Sam's Club off Adobe Analytics and onto an in-house tagging system."
 /** The About text from earlier versions of the site, as it was written then. */
